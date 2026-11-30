@@ -1,5 +1,5 @@
 import { EventIcon } from "@/components/events/EventIcon";
-import { Avatar } from "@/components/ui/Avatar";
+import { AvatarsGroup } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { IconSymbol } from "@/components/ui/IconSymbol";
@@ -8,23 +8,32 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useTrip } from "@/context/TripContext";
 import { useGetEvent, useUpdateEvent } from "@/hooks/api/useEvents";
 import useI18nTime from "@/hooks/i18n/useI18nTime";
+import { toLabel } from "@/lib/eventUtils";
 import { containsUser } from "@/lib/utils";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { Pressable, Text, View, useColorScheme } from "react-native";
+import { Pressable, RefreshControl, Text, View, useColorScheme } from "react-native";
 import Animated from "react-native-reanimated";
 
-const SectionTitle = ({ children, action, onAction }: {
+const SectionTitle = ({ children, action, onAction, meta }: {
     children: ReactNode,
     action?: string,
-    onAction?: () => void
+    onAction?: () => void,
+    meta?: string
 }) => (
     <View className="flex-row items-center justify-between mb-3">
-        <Text className="text-xs font-extrabold uppercase tracking-widest text-amber-deep dark:text-amber">
-            {children}
-        </Text>
+        <View className="flex-row items-center gap-2">
+            <Text className="text-xs font-extrabold uppercase tracking-widest text-amber-deep dark:text-amber">
+                {children}
+            </Text>
+            {meta &&
+                <Text className="text-xs font-semibold text-gray-400 dark:text-gray-500">
+                    {meta}
+                </Text>
+            }
+        </View>
         {action &&
             <Pressable onPress={onAction}>
                 <Text className="text-xs font-bold text-amber-deep dark:text-amber">
@@ -42,7 +51,7 @@ export default function EventDetails() {
     const isDark = useColorScheme() === "dark";
     const { formatDate, formatHour } = useI18nTime();
 
-    const { data: event } = useGetEvent(trip?._id, eventId);
+    const { data: event, refetch, isRefetching } = useGetEvent(trip?._id, eventId);
     const updateEvent = useUpdateEvent(trip?._id, eventId);
 
     const isAttendee = useMemo(() => !!me && containsUser(me, event?.attendees), [me, event]);
@@ -54,18 +63,13 @@ export default function EventDetails() {
     const owner = event?.owners?.[0];
 
     const attendeesCount = event?.attendees?.length ?? 0;
-    const namesLine = useMemo(() => {
-        const names = (event?.attendees ?? []).map(
-            u => `${u.name}${ownerIds.has(u._id) ? " (orga)" : ""}`
-        );
-        if (names.length === 0)
-            return "";
-        if (names.length === 1)
-            return `${names[0]} participe`;
-        if (names.length === 2)
-            return `${names.join(" et ")} participent`;
-        return `${names.slice(0, 2).join(", ")} et ${names.length - 2} autres participent`;
-    }, [event?.attendees, ownerIds]);
+    /** `(orga)` reste la seule trace du rôle d'organisateur une fois les avatars empilés. */
+    const attendeeNames = useMemo(
+        () => (event?.attendees ?? [])
+            .map(u => `${u.name}${ownerIds.has(u._id) ? " (orga)" : ""}`)
+            .join(", "),
+        [event?.attendees, ownerIds]
+    );
 
     const onJoinClick = async () => {
         if (!event || !me)
@@ -103,18 +107,25 @@ export default function EventDetails() {
             </Screen>
         );
 
-    const goodsCount = event.goodsCount;
-    const goodsTotalLabel = !goodsCount || goodsCount.total === 0
+    const typeLabel = toLabel(event);
+    const goodsTotal = event.goodsCount?.total ?? 0;
+    const goodsMissing = event.goodsCount?.missing ?? 0;
+    const messageCount = event.messageCount ?? 0;
+    const goodsTotalLabel = goodsTotal === 0
         ? "Aucun article"
-        : `${goodsCount.total} article${goodsCount.total > 1 ? "s" : ""}`;
-    const goodsMissing = goodsCount?.missing ?? 0;
-    const messagesLabel = !event.messageCount
+        : `${goodsTotal} article${goodsTotal > 1 ? "s" : ""}`;
+    const messagesLabel = messageCount === 0
         ? "Aucun message"
-        : `${event.messageCount} message${event.messageCount > 1 ? "s" : ""}`;
+        : `${messageCount} message${messageCount > 1 ? "s" : ""}`;
 
     return (
         <Screen className="bg-mist dark:bg-ink">
-            <Animated.ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
+            <Animated.ScrollView
+                contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+                refreshControl={
+                    <RefreshControl refreshing={isRefetching} onRefresh={() => { refetch(); }} tintColor="#EE8B33" />
+                }
+            >
 
                 {/* --- Héro : illustration + identité de l'event --- */}
                 <View className="mx-4 mt-2 rounded-3xl overflow-hidden">
@@ -157,14 +168,21 @@ export default function EventDetails() {
                             </Pressable>
                         )}
 
-                        <Text className="text-2xl font-extrabold text-white text-center mt-3">
-                            {event?.name}
+                        <Text className="text-3xl font-extrabold text-white text-center mt-3">
+                            {event.name}
                         </Text>
-                        {owner &&
-                            <Text className="text-sm text-white/60 mt-1">
-                                Créé par {owner.name}
+                        <View className="flex-row items-center gap-1.5 mt-1">
+                            <Text className="text-sm capitalize text-white/60">
+                                {typeLabel}
                             </Text>
-                        }
+                            {owner &&
+                                <>
+                                    <Text className="text-sm text-white/30">·</Text>
+                                    <Text className="text-sm text-white/60" numberOfLines={1}>
+                                        Créé par {owner.name}
+                                    </Text>
+                                </>}
+                        </View>
                     </LinearGradient>
                 </View>
 
@@ -191,7 +209,67 @@ export default function EventDetails() {
                     </Button>
                 </View>
 
-                <View className="px-5 pt-10 gap-7">
+                <View className="px-5 pt-4 gap-6">
+
+                    {/* --- Compteurs : calculés à la lecture par l'API --- */}
+                    <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 overflow-hidden" style={{ elevation: 2 }}>
+                        <Pressable
+                            onPress={() => router.push({
+                                pathname: "/[id]/goods",
+                                params: {
+                                    id: trip._id,
+                                    title: event.name,
+                                    eventId
+                                }
+                            })}
+                            className="flex-row items-center gap-3 p-4 active:opacity-80"
+                        >
+                            <View className="h-10 w-10 rounded-xl bg-amber/20 items-center justify-center">
+                                <IconSymbol name="cart" size={18} color="#EE8B33" />
+                            </View>
+                            <View className="flex-1">
+                                <Text className="text-[13.5px] font-bold text-night dark:text-white">
+                                    Liste de course
+                                </Text>
+                                <Text className="text-[11.5px] text-gray-500 dark:text-gray-400">
+                                    {goodsTotalLabel}
+                                </Text>
+                            </View>
+                            {goodsMissing > 0 &&
+                                <View className="flex-row items-center gap-1 rounded-full bg-amber/40 dark:bg-amber/25 px-2 py-0.5">
+                                    <Text className="text-[11px] font-bold text-night dark:text-amber">
+                                        {goodsMissing} restant{goodsMissing > 1 ? "s" : ""}
+                                    </Text>
+                                    <IconSymbol name="exclamationmark" size={11} color="#EE8B33" />
+                                </View>}
+                            <IconSymbol name="chevron.right" size={16} color="#9CA3AF" />
+                        </Pressable>
+
+                        <Pressable
+                            onPress={() => router.push({
+                                pathname: "/[id]/chat",
+                                params: {
+                                    id: trip._id,
+                                    eventId,
+                                    title: event.name
+                                }
+                            })}
+                            className="flex-row items-center gap-3 p-4 border-t border-mist dark:border-white/10 active:opacity-80"
+                        >
+                            <View className="h-10 w-10 rounded-xl bg-night/10 dark:bg-white/15 items-center justify-center">
+                                <IconSymbol name="message" size={18} color={isDark ? "#F6F8FD" : "#16265C"} />
+                            </View>
+                            <View className="flex-1">
+                                <Text className="text-[13.5px] font-bold text-night dark:text-white">
+                                    Discussion
+                                </Text>
+                                <Text className="text-[11.5px] text-gray-500 dark:text-gray-400">
+                                    {messagesLabel}
+                                </Text>
+                            </View>
+                            <IconSymbol name="chevron.right" size={16} color="#9CA3AF" />
+                        </Pressable>
+                    </View>
 
                     {/* --- Description --- */}
                     <View>
@@ -218,37 +296,27 @@ export default function EventDetails() {
                         <SectionTitle
                             action={attendeesCount > 0 ? "Modifier" : "Ajouter"}
                             onAction={goEditUsers}
+                            meta={attendeesCount > 0 ? `${attendeesCount} participant${attendeesCount > 1 ? "s" : ""}` : undefined}
                         >
                             Participants
                         </SectionTitle>
                         {attendeesCount > 0 ? (
-                            <View className="flex-row items-center gap-2">
-                                {event?.attendees?.slice(0, 3).map(u => (
-                                    <View key={u._id} className="relative">
-                                        <Avatar
-                                            size2="sm"
-                                            src={u.avatar}
-                                            alt={u.name.charAt(0)}
-                                        />
-                                        {ownerIds.has(u._id) &&
-                                            <View className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-amber-deep items-center justify-center">
-                                                <IconSymbol name="star.fill" size={8} color="white" />
-                                            </View>
-                                        }
-                                    </View>
-                                ))}
-                                {attendeesCount > 3 &&
-                                    <View className="h-10 w-10 rounded-full border border-dashed border-gray-300 dark:border-white/25 items-center justify-center">
-                                        <Text className="text-xs text-gray-400">
-                                            +{attendeesCount - 3}
-                                        </Text>
-                                    </View>
-                                }
-                                {me && isAttendee &&
-                                    <Chip variant="contained" text="Moi" size="xsmall" />
-                                }
-                                <Text className="flex-1 ml-1 text-[13px] text-gray-500 dark:text-gray-400">
-                                    {namesLine}
+                            <View className="gap-2">
+                                <View className="flex-row items-center gap-3">
+                                    <AvatarsGroup
+                                        maxLength={4}
+                                        size2="sm"
+                                        avatars={(event.attendees ?? []).map(u => ({
+                                            avatar: u.avatar,
+                                            alt: u.name.charAt(0)
+                                        }))}
+                                    />
+                                    {me && isAttendee &&
+                                        <Chip variant="contained" text="Moi" size="xsmall" />
+                                    }
+                                </View>
+                                <Text numberOfLines={1} ellipsizeMode="tail" className="text-[13px] text-gray-500 dark:text-gray-400">
+                                    {attendeeNames}
                                 </Text>
                             </View>
                         ) : (
@@ -261,68 +329,6 @@ export default function EventDetails() {
                                 </Text>
                             </Pressable>
                         )}
-                    </View>
-
-                    {/* --- Actions --- */}
-                    <View>
-                        <SectionTitle>Actions</SectionTitle>
-                        <View className="flex-row gap-2.5 mb-8">
-                            <Pressable
-                                onPress={() => router.push({
-                                    pathname: "/[id]/goods",
-                                    params: {
-                                        id: trip._id,
-                                        title: event.name,
-                                        eventId
-                                    }
-                                })}
-                                className="flex-1 flex-row items-center gap-2.5 rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 p-4 active:opacity-80"
-                                style={{ elevation: 2 }}
-                            >
-                                <View className="h-9 w-9 rounded-xl bg-amber/20 items-center justify-center">
-                                    <IconSymbol name="cart" size={17} color="#EE8B33" />
-                                </View>
-                                <View className="flex-1">
-                                    <Text className="text-[12.5px] font-bold text-night dark:text-white">
-                                        Liste de course
-                                    </Text>
-                                    <View className="flex-row items-center gap-1">
-                                        <Text className="text-[11px] text-gray-500 dark:text-gray-400">
-                                            {goodsTotalLabel}
-                                        </Text>
-                                        {goodsMissing > 0 &&
-                                            <Text className="text-[11px] font-bold text-amber-deep dark:text-amber">
-                                                · {goodsMissing} restant{goodsMissing > 1 ? "s" : ""}
-                                            </Text>}
-                                    </View>
-                                </View>
-                            </Pressable>
-
-                            <Pressable
-                                onPress={() => router.push({
-                                    pathname: "/[id]/chat",
-                                    params: {
-                                        id: trip._id,
-                                        eventId,
-                                        title: event.name
-                                    }
-                                })}
-                                className="flex-1 flex-row items-center gap-2.5 rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 p-4 active:opacity-80"
-                                style={{ elevation: 2 }}
-                            >
-                                <View className="h-9 w-9 rounded-xl bg-night/10 dark:bg-white/15 items-center justify-center">
-                                    <IconSymbol name="message" size={17} color={isDark ? "#F6F8FD" : "#16265C"} />
-                                </View>
-                                <View className="flex-1">
-                                    <Text className="text-[12.5px] font-bold text-night dark:text-white">
-                                        Discussion
-                                    </Text>
-                                    <Text className="text-[11px] text-gray-500 dark:text-gray-400">
-                                        {messagesLabel}
-                                    </Text>
-                                </View>
-                            </Pressable>
-                        </View>
                     </View>
 
                 </View>
