@@ -7,7 +7,9 @@ import { Screen } from "@/components/ui/Screen";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useTrip } from "@/context/TripContext";
 import { useGetEvent, useUpdateEvent } from "@/hooks/api/useEvents";
+import { useGetConversations } from "@/hooks/api/useMessages";
 import useI18nTime from "@/hooks/i18n/useI18nTime";
+import dayjs from "@/lib/dayjs-config";
 import { toLabel } from "@/lib/eventUtils";
 import { containsUser } from "@/lib/utils";
 import { LinearGradient } from "expo-linear-gradient";
@@ -15,7 +17,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import { Pressable, RefreshControl, Text, View, useColorScheme } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 const SectionTitle = ({ children, action, onAction, meta }: {
     children: ReactNode,
@@ -49,10 +51,12 @@ export default function EventDetails() {
     const { eventId } = useLocalSearchParams<{ eventId: string }>();
     const { trip, me } = useTrip();
     const isDark = useColorScheme() === "dark";
-    const { formatDate, formatHour } = useI18nTime();
+    const { formatDate, formatHour, formatDuration } = useI18nTime();
 
     const { data: event, refetch, isRefetching } = useGetEvent(trip?._id, eventId);
     const updateEvent = useUpdateEvent(trip?._id, eventId);
+    /** Le fil de l'event : dernier message et non-lu sont déjà servis par cet endpoint. */
+    const { data: conversations } = useGetConversations(trip?._id, me?._id);
 
     const isAttendee = useMemo(() => !!me && containsUser(me, event?.attendees), [me, event]);
 
@@ -118,6 +122,41 @@ export default function EventDetails() {
         ? "Aucun message"
         : `${messageCount} message${messageCount > 1 ? "s" : ""}`;
 
+    const conversation = conversations?.conversations?.find(c => c.conversationId === String(eventId));
+    const unreadCount = conversation?.unreadCount ?? 0;
+    /** Un aperçu du dernier message vaut mieux qu'un volume : on sait qui a parlé et de quoi. */
+    const discussionSubtitle = conversation?.lastMessage
+        ? `${conversation.lastMessageUser?.name ? `${conversation.lastMessageUser.name} : ` : ""}${conversation.lastMessage}`
+        : messagesLabel;
+    const lastMessageAgo = conversation?.lastMessageDate
+        ? formatDuration(conversation.lastMessageDate)
+        : "";
+
+    /** Pastille de date : relative quand l'event est proche, absolue au-delà, « Terminé » une fois passé. */
+    const datePill = (() => {
+        if (!event.startDate)
+            return null;
+        const start = dayjs(event.startDate);
+        const end = event.endDate ? dayjs(event.endDate) : null;
+        const hours = end ? ` · ${formatHour(event.startDate)} – ${formatHour(event.endDate)}` : "";
+        if ((end ?? start).isBefore(dayjs()))
+            return {
+                text: `Terminé · ${formatDate(event.startDate, { day: "numeric", month: "short" } as any)}`,
+                muted: true
+            };
+        const dayDiff = start.startOf("day").diff(dayjs().startOf("day"), "day");
+        if (dayDiff === 0)
+            return { text: `Aujourd'hui${hours}`, muted: false };
+        if (dayDiff === 1)
+            return { text: `Demain${hours}`, muted: false };
+        if (dayDiff > 1 && dayDiff < 7)
+            return { text: `${start.fromNow()}${hours}`, muted: false };
+        return {
+            text: `${formatDate(event.startDate, { weekday: "short", day: "numeric", month: "short" } as any)}${hours}`,
+            muted: false
+        };
+    })();
+
     return (
         <Screen className="bg-mist dark:bg-ink">
             <Animated.ScrollView
@@ -128,7 +167,7 @@ export default function EventDetails() {
             >
 
                 {/* --- Héro : illustration + identité de l'event --- */}
-                <View className="mx-4 mt-2 rounded-3xl overflow-hidden">
+                <Animated.View entering={FadeInDown.duration(400)} className="mx-4 mt-2 rounded-3xl overflow-hidden">
                     <LinearGradient
                         colors={['#16265C', '#101736']}
                         start={{ x: 0, y: 0 }}
@@ -144,16 +183,14 @@ export default function EventDetails() {
                             <EventIcon name={event?.type} size="lg" />
                         </View>
 
-                        {event?.startDate ? (
-                            <View className="flex-row items-center gap-1.5 bg-amber/20 border border-amber/45 rounded-full px-3 py-1.5">
-                                <IconSymbol name="calendar" size={12} color="#F7B74A" />
-                                <Text className="text-xs font-semibold text-amber" numberOfLines={1}>
-                                    {formatDate(event.startDate, {
-                                        weekday: "short",
-                                        day: "numeric",
-                                        month: "short"
-                                    } as any)}
-                                    {event.endDate ? ` · ${formatHour(event.startDate)} – ${formatHour(event.endDate)}` : ""}
+                        {datePill ? (
+                            <View className={`flex-row items-center gap-1.5 rounded-full px-3 py-1.5 border ${datePill.muted
+                                ? "bg-white/5 border-white/15"
+                                : "bg-amber/20 border-amber/45"
+                                }`}>
+                                <IconSymbol name="calendar" size={12} color={datePill.muted ? "#9CA3AF" : "#F7B74A"} />
+                                <Text className={`text-xs font-semibold ${datePill.muted ? "text-white/50" : "text-amber"}`} numberOfLines={1}>
+                                    {datePill.text}
                                 </Text>
                             </View>
                         ) : (
@@ -184,10 +221,10 @@ export default function EventDetails() {
                                 </>}
                         </View>
                     </LinearGradient>
-                </View>
+                </Animated.View>
 
                 {/* --- CTA participation, chevauchant le héro --- */}
-                <View className="items-center -mt-6 z-10">
+                <Animated.View entering={FadeInDown.delay(80).duration(400)} className="items-center -mt-6 z-10">
                     <Button
                         key={isAttendee ? "attending-button" : "attend-button"}
                         variant="none"
@@ -207,12 +244,16 @@ export default function EventDetails() {
                             {isAttendee ? "PARTICIPANT" : "PARTICIPER"}
                         </Text>
                     </Button>
-                </View>
+                </Animated.View>
 
                 <View className="px-5 pt-4 gap-6">
 
                     {/* --- Compteurs : calculés à la lecture par l'API --- */}
-                    <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 overflow-hidden" style={{ elevation: 2 }}>
+                    <Animated.View
+                        entering={FadeInDown.delay(160).duration(400)}
+                        className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 overflow-hidden"
+                        style={{ elevation: 2 }}
+                    >
                         <Pressable
                             onPress={() => router.push({
                                 pathname: "/[id]/goods",
@@ -256,20 +297,34 @@ export default function EventDetails() {
                             })}
                             className="flex-row items-center gap-3 p-4 border-t border-mist dark:border-white/10 active:opacity-80"
                         >
-                            <View className="h-10 w-10 rounded-xl bg-night/10 dark:bg-white/15 items-center justify-center">
-                                <IconSymbol name="message" size={18} color={isDark ? "#F6F8FD" : "#16265C"} />
+                            <View className="relative">
+                                <View className="h-10 w-10 rounded-xl bg-night/10 dark:bg-white/15 items-center justify-center">
+                                    <IconSymbol name="message" size={18} color={isDark ? "#F6F8FD" : "#16265C"} />
+                                </View>
+                                {unreadCount > 0 &&
+                                    <View className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-amber-deep items-center justify-center">
+                                        <Text className="text-[10px] font-bold text-white">
+                                            {unreadCount > 9 ? "9+" : unreadCount}
+                                        </Text>
+                                    </View>}
                             </View>
                             <View className="flex-1">
-                                <Text className="text-[13.5px] font-bold text-night dark:text-white">
-                                    Discussion
-                                </Text>
-                                <Text className="text-[11.5px] text-gray-500 dark:text-gray-400">
-                                    {messagesLabel}
+                                <View className="flex-row items-center justify-between">
+                                    <Text className="text-[13.5px] font-bold text-night dark:text-white">
+                                        Discussion
+                                    </Text>
+                                    {!!lastMessageAgo &&
+                                        <Text className="text-[10.5px] text-gray-400">
+                                            {lastMessageAgo}
+                                        </Text>}
+                                </View>
+                                <Text className="text-[11.5px] text-gray-500 dark:text-gray-400" numberOfLines={1}>
+                                    {discussionSubtitle}
                                 </Text>
                             </View>
                             <IconSymbol name="chevron.right" size={16} color="#9CA3AF" />
                         </Pressable>
-                    </View>
+                    </Animated.View>
 
                     {/* --- Description --- */}
                     <View>
