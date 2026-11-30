@@ -103,6 +103,15 @@ export default function EventDetails() {
             </Screen>
         );
 
+    const goodsCount = event.goodsCount;
+    const goodsTotalLabel = !goodsCount || goodsCount.total === 0
+        ? "Aucun article"
+        : `${goodsCount.total} article${goodsCount.total > 1 ? "s" : ""}`;
+    const goodsMissing = goodsCount?.missing ?? 0;
+    const messagesLabel = !event.messageCount
+        ? "Aucun message"
+        : `${event.messageCount} message${event.messageCount > 1 ? "s" : ""}`;
+
     return (
         <Screen className="bg-mist dark:bg-ink">
             <Animated.ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}>
@@ -277,9 +286,15 @@ export default function EventDetails() {
                                     <Text className="text-[12.5px] font-bold text-night dark:text-white">
                                         Liste de course
                                     </Text>
-                                    <Text className="text-[11px] text-gray-500 dark:text-gray-400">
-                                        {event?.goodsCount ?? 0} article{(event?.goodsCount ?? 0) > 1 ? "s" : ""}
-                                    </Text>
+                                    <View className="flex-row items-center gap-1">
+                                        <Text className="text-[11px] text-gray-500 dark:text-gray-400">
+                                            {goodsTotalLabel}
+                                        </Text>
+                                        {goodsMissing > 0 &&
+                                            <Text className="text-[11px] font-bold text-amber-deep dark:text-amber">
+                                                · {goodsMissing} restant{goodsMissing > 1 ? "s" : ""}
+                                            </Text>}
+                                    </View>
                                 </View>
                             </Pressable>
 
@@ -303,7 +318,7 @@ export default function EventDetails() {
                                         Discussion
                                     </Text>
                                     <Text className="text-[11px] text-gray-500 dark:text-gray-400">
-                                        Fil de discussion
+                                        {messagesLabel}
                                     </Text>
                                 </View>
                             </Pressable>

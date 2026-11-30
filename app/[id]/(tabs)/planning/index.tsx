@@ -81,6 +81,9 @@ const toDaySections = (events: Event[]): DaySection[] => {
 
 const EventItem = ({ event, user, onPress }: { event: Event, user?: TripUser | null, onPress: () => void }) => {
     const isAttendee = useMemo(() => !!user && !!event.attendees?.map(u => u._id).includes(user._id), [user, event]);
+    const goodsTotal = event.goodsCount?.total ?? 0;
+    const goodsMissing = event.goodsCount?.missing ?? 0;
+    const messageCount = event.messageCount ?? 0;
 
     return (
         <Button
@@ -108,7 +111,7 @@ const EventItem = ({ event, user, onPress }: { event: Event, user?: TripUser | n
                         <Text className="text-sm italic text-night/50 dark:text-white/50" numberOfLines={2}>
                             {event.details}
                         </Text>}
-                    <View className="flex-row items-center gap-2 ">
+                    <View className="flex-row items-center gap-2 flex-wrap ">
                         {event?.startDate &&
                             <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
                                 <IconSymbol name="clock" color="#EE8B33" size={13} />
@@ -122,12 +125,27 @@ const EventItem = ({ event, user, onPress }: { event: Event, user?: TripUser | n
                                 {event?.attendees?.length}
                             </Text>
                         </View>
-                        <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
-                            <IconSymbol name="list.bullet" color="#EE8B33" size={13} />
-                            <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
-                                {event?.goodsCount ?? 0}
-                            </Text>
-                        </View>
+                        {messageCount > 0 &&
+                            <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
+                                <IconSymbol name="message" color="#EE8B33" size={13} />
+                                <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
+                                    {messageCount}
+                                </Text>
+                            </View>}
+                        {goodsTotal > 0 &&
+                            <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
+                                <IconSymbol name="list.bullet" color="#EE8B33" size={13} />
+                                <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
+                                    {goodsTotal}
+                                </Text>
+                                {goodsMissing > 0 &&
+                                    <View className="flex-row items-center">
+                                        <Text className="text-xs font-bold text-amber-deep dark:text-amber">
+                                            {goodsMissing}
+                                        </Text>
+                                        <IconSymbol name="exclamationmark" color="#EE8B33" size={11} />
+                                    </View>}
+                            </View>}
                     </View>
                 </View>
             </View>
