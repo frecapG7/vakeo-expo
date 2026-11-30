@@ -281,7 +281,6 @@ export default function EventDetails() {
                                     <Text className="text-[11px] font-bold text-night dark:text-amber">
                                         {goodsMissing} restant{goodsMissing > 1 ? "s" : ""}
                                     </Text>
-                                    <IconSymbol name="exclamationmark" size={11} color="#EE8B33" />
                                 </View>}
                             <IconSymbol name="chevron.right" size={16} color="#9CA3AF" />
                         </Pressable>
