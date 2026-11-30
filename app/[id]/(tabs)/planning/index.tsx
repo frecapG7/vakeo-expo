@@ -12,7 +12,7 @@ import { Event, TripUser } from "@/types/models";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, SectionList, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 const typeFilters: { value: string, label: string }[] = [
     {
@@ -197,6 +197,15 @@ export default function TripPlanning() {
     const events = useMemo(() => data?.pages.flatMap((page) => page?.events), [data?.pages]);
     const sections = useMemo(() => toDaySections(events || []), [events]);
 
+    const hasActiveFilters = !!typeFilter || onlyAttendee || onlyOwner;
+    /** `totalResults` porte le total de la requête filtrée, pas seulement les pages chargées. */
+    const totalResults = data?.pages?.[0]?.totalResults ?? events?.length ?? 0;
+    const resetFilters = () => {
+        setTypeFilter("");
+        setOnlyAttendee(false);
+        setOnlyOwner(false);
+    };
+
     return (
         <Animated.View className="flex-1 bg-mist dark:bg-ink">
             <SectionList
@@ -226,26 +235,42 @@ export default function TripPlanning() {
                                 ))}
                             </Animated.ScrollView>
                         </View>
-                        <View className="flex-row gap-3">
-                            <Pressable className={`flex-1 shadow flex-row rounded-full justify-center items-center gap-1 p-2 ${onlyAttendee ? "bg-amber/40 dark:bg-amber/25 border border-amber" : "bg-white dark:bg-night border border-mist dark:border-white/15"}`}
-                                onPress={() => setOnlyAttendee(!onlyAttendee)}>
-                                {onlyAttendee &&
-                                    <Animated.View entering={FadeIn} exiting={FadeOut} className="rounded-full bg-amber-deep p-1">
-                                        <IconSymbol name="checkmark" color="white" size={14} />
-                                    </Animated.View>
-                                }
-                                <Text className={`${onlyAttendee ? "font-bold text-night dark:text-white" : ""} text-sm text-night dark:text-white`}>Mes participations</Text>
+                        <View className="flex-row gap-2 px-2">
+                            <Pressable
+                                onPress={() => setOnlyAttendee(!onlyAttendee)}
+                                className={`h-10 px-3 flex-row items-center gap-2 rounded-full border ${onlyAttendee
+                                    ? "bg-amber-deep border-amber-deep"
+                                    : "bg-white dark:bg-night border-mist dark:border-white/15"
+                                    }`}>
+                                <IconSymbol name="person.2.fill" color={onlyAttendee ? "#16265C" : "#9CA3AF"} size={13} />
+                                <Text className={`text-[13px] ${onlyAttendee ? "font-bold text-night" : "text-night dark:text-white"}`}>
+                                    Mes participations
+                                </Text>
                             </Pressable>
-                                                    <Pressable className={`flex-1 shadow flex-row rounded-full justify-center items-center gap-1 p-2 ${onlyOwner ? "bg-amber/40 dark:bg-amber/25 border border-amber" : "bg-white dark:bg-night border border-mist dark:border-white/15"}`}
-                                onPress={() => setOnlyOwner(!onlyOwner)}>
-                                {onlyOwner &&
-                                    <Animated.View entering={FadeIn} exiting={FadeOut} className="rounded-full bg-amber-deep p-1">
-                                        <IconSymbol name="star.fill" color="white" size={14} />
-                                    </Animated.View>
-                                }
-                                <Text className={`${onlyOwner ? "font-bold text-night dark:text-white" : ""} text-sm text-night dark:text-white`}>J&apos;organise</Text>
+                            <Pressable
+                                onPress={() => setOnlyOwner(!onlyOwner)}
+                                className={`h-10 px-3 flex-row items-center gap-2 rounded-full border ${onlyOwner
+                                    ? "bg-amber-deep border-amber-deep"
+                                    : "bg-white dark:bg-night border-mist dark:border-white/15"
+                                    }`}>
+                                <IconSymbol name="star.fill" color={onlyOwner ? "#16265C" : "#9CA3AF"} size={13} />
+                                <Text className={`text-[13px] ${onlyOwner ? "font-bold text-night" : "text-night dark:text-white"}`}>
+                                    J&apos;organise
+                                </Text>
                             </Pressable>
-</View>
+                        </View>
+                        {hasActiveFilters &&
+                            <View className="flex-row items-center justify-between px-3">
+                                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                    {`${totalResults} activité${totalResults > 1 ? "s" : ""}`}
+                                </Text>
+                                <Pressable onPress={resetFilters} className="flex-row items-center gap-1">
+                                    <IconSymbol name="xmark.circle" color="#EE8B33" size={13} />
+                                    <Text className="text-xs font-bold text-amber-deep dark:text-amber">
+                                        Réinitialiser
+                                    </Text>
+                                </Pressable>
+                            </View>}
                     </View>
                 }
                 renderSectionHeader={({ section }) =>
@@ -279,12 +304,23 @@ export default function TripPlanning() {
                             <Skeleton height={96} />
                             <Skeleton height={96} />
                         </View>
-                        :
-                        <View className="my-5 flex-1 flex-grow justify-center">
-                            <Text className="text-2xl text-night dark:text-white text-center">
-                                Aucune activité
-                            </Text>
-                        </View>
+                        : hasActiveFilters ?
+                            <View className="my-5 flex-1 flex-grow justify-center items-center gap-3">
+                                <Text className="text-lg text-night dark:text-white text-center">
+                                    Aucune activité ne correspond à ces filtres
+                                </Text>
+                                <Pressable onPress={resetFilters} className="rounded-full bg-amber-deep px-4 py-2">
+                                    <Text className="text-sm font-bold text-night">
+                                        Réinitialiser les filtres
+                                    </Text>
+                                </Pressable>
+                            </View>
+                            :
+                            <View className="my-5 flex-1 flex-grow justify-center">
+                                <Text className="text-2xl text-night dark:text-white text-center">
+                                    Aucune activité
+                                </Text>
+                            </View>
                 }
                 onEndReached={() => {
                     if (hasNextPage)
