@@ -51,6 +51,12 @@ export interface TripUser {
 export type EventType = "MEAL" | "RESTAURANT" | "SPORT" | "PARTY" | "TRANSPORT" | "EXCURSION" | "ACTIVITY" | "OTHER";
 
 
+/** Liste de course d'un event : `missing` = articles restant à acheter. */
+export interface EventGoodsCount {
+    total: number,
+    missing: number
+}
+
 export interface Event {
     _id: string,
     startDate?: Date | string,
@@ -61,7 +67,9 @@ export interface Event {
     trip: string,
     details?: string,
     type: EventType | string,
-    goodsCount?: number
+    /** Messages rattachés à l'event — le canal général n'est jamais compté. */
+    messageCount?: number,
+    goodsCount?: EventGoodsCount
 }
 
 

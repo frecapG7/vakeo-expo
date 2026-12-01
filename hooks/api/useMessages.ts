@@ -77,6 +77,7 @@ export const usePostMessage = (tripId: string, userId?: string, eventId?: string
         onSuccess: async () => {
             await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "messages", eventId ?? null] });
             await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "conversations"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
         },
 
     });

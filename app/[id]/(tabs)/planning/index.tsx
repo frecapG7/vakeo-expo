@@ -5,13 +5,14 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { FloatingAddButton } from "@/components/ui/FloatingAddButton";
 import { useTrip } from "@/context/TripContext";
 import { useGetEvents } from "@/hooks/api/useEvents";
+import { useGetConversations } from "@/hooks/api/useMessages";
 import useI18nTime from "@/hooks/i18n/useI18nTime";
 import dayjs from "@/lib/dayjs-config";
 import { Event, TripUser } from "@/types/models";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, SectionList, Text, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 const typeFilters: { value: string, label: string }[] = [
     {
@@ -79,18 +80,19 @@ const toDaySections = (events: Event[]): DaySection[] => {
     return sections;
 };
 
-const EventItem = ({ event, user, onPress }: { event: Event, user?: TripUser | null, onPress: () => void }) => {
+const EventItem = ({ event, user, onPress, unreadCount = 0 }: { event: Event, user?: TripUser | null, onPress: () => void, unreadCount?: number }) => {
     const isAttendee = useMemo(() => !!user && !!event.attendees?.map(u => u._id).includes(user._id), [user, event]);
+    const goodsTotal = event.goodsCount?.total ?? 0;
+    const goodsMissing = event.goodsCount?.missing ?? 0;
+    const messageCount = event.messageCount ?? 0;
 
     return (
         <Button
             onPress={onPress}
-            className="flex-row items-center rounded-2xl bg-white dark:bg-night shadow-md mx-2 p-4 gap-4 border border-mist dark:border-white/10">
-            <View className="flex-row gap-3 items-center">
-                <View className="mt-1">
-                    <EventIcon name={event.type as any} size="md" />
-                </View>
-                <View className="flex-1 gap-2 justify-between">
+            className="flex-row items-center rounded-2xl bg-white dark:bg-night shadow-md mx-2 p-3.5 gap-4 border border-mist dark:border-white/10">
+            <View className="flex-row gap-2.5 items-center flex-1">
+                <EventIcon name={event.type as any} size="sm" />
+                <View className="flex-1 gap-1.5 justify-between">
                     <View className="flex-row items-center justify-between">
                         <View className="flex-row items-center gap-2 flex-1">
                             <Text className="text-lg text-night dark:text-white font-bold flex-1"
@@ -108,25 +110,37 @@ const EventItem = ({ event, user, onPress }: { event: Event, user?: TripUser | n
                         <Text className="text-sm italic text-night/50 dark:text-white/50" numberOfLines={2}>
                             {event.details}
                         </Text>}
-                    <View className="flex-row items-center gap-2 ">
-                        {event?.startDate &&
-                            <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
+                    <View className="flex-row items-center justify-between">
+                        {event?.startDate
+                            ? <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
                                 <IconSymbol name="clock" color="#EE8B33" size={13} />
                                 <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
-                                    {dayjs(event?.startDate).format("HH:mm")}-{dayjs(event?.endDate).format("HH:mm")}
+                                    {dayjs(event.startDate).format("HH:mm")}
+                                    {event.endDate ? `–${dayjs(event.endDate).format("HH:mm")}` : ""}
                                 </Text>
-                            </View>}
-                        <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
-                            <IconSymbol name="person.2.fill" color="#EE8B33" size={13} />
-                            <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
-                                {event?.attendees?.length}
-                            </Text>
-                        </View>
-                        <View className="flex-row items-center gap-1.5 rounded-full border border-mist dark:border-white/15 px-2.5 py-1">
-                            <IconSymbol name="list.bullet" color="#EE8B33" size={13} />
-                            <Text className="text-xs font-semibold text-night/60 dark:text-white/60">
-                                {event?.goodsCount ?? 0}
-                            </Text>
+                            </View>
+                            : <View />}
+                        <View className="flex-row items-center gap-4">
+                            <View className="flex-row items-center gap-1">
+                                <IconSymbol name="person.2.fill" color="#9CA3AF" size={13} />
+                                <Text className="text-[13px] font-bold text-night dark:text-white">
+                                    {event?.attendees?.length}
+                                </Text>
+                            </View>
+                            {messageCount > 0 &&
+                                <View className="flex-row items-center gap-1">
+                                    <IconSymbol name="bubble.left.fill" color={unreadCount > 0 ? "#EE8B33" : "#9CA3AF"} size={13} />
+                                    <Text className={`text-[13px] font-bold ${unreadCount > 0 ? "text-amber-deep dark:text-amber" : "text-night dark:text-white"}`}>
+                                        {unreadCount > 0 ? unreadCount : messageCount}
+                                    </Text>
+                                </View>}
+                            {goodsTotal > 0 &&
+                                <View className="flex-row items-center gap-1">
+                                    <IconSymbol name="cart" color="#9CA3AF" size={13} />
+                                    <Text className={`text-[13px] font-bold ${goodsMissing > 0 ? "text-amber-deep dark:text-amber" : "text-night dark:text-white"}`}>
+                                        {goodsMissing > 0 ? `${goodsMissing}/${goodsTotal}` : goodsTotal}
+                                    </Text>
+                                </View>}
                         </View>
                     </View>
                 </View>
@@ -145,7 +159,7 @@ export default function TripPlanning() {
 
     const router = useRouter();
     const { me, trip } = useTrip();
-    const { formatDay } = useI18nTime();
+    const { formatDate } = useI18nTime();
 
     const { data, hasNextPage, fetchNextPage, isLoading, refetch, isRefetching } = useGetEvents(trip?._id, {
         type: typeFilter,
@@ -155,8 +169,42 @@ export default function TripPlanning() {
         enabled: !!trip?._id,
     });
 
+    /** Non-lu par event : une seule requête pour toute la liste, indexée par id d'event. */
+    const { data: conversations } = useGetConversations(trip?._id, me?._id);
+    const unreadByEvent = useMemo(() => {
+        const map = new Map<string, number>();
+        for (const conversation of conversations?.conversations ?? []) {
+            if (conversation.conversationId && conversation.unreadCount > 0)
+                map.set(conversation.conversationId, conversation.unreadCount);
+        }
+        return map;
+    }, [conversations]);
+
+    /** « Aujourd'hui » / « Demain » / « Hier » pour les jours proches, `lun. 12 sept.` sinon. */
+    const todayKey = dayjs().format("YYYY-MM-DD");
+    const toSectionLabel = (key: string) => {
+        if (key === todayKey)
+            return "Aujourd'hui";
+        if (key === dayjs().add(1, "day").format("YYYY-MM-DD"))
+            return "Demain";
+        if (key === dayjs().subtract(1, "day").format("YYYY-MM-DD"))
+            return "Hier";
+        // `T00:00:00` force une date locale : `new Date("2026-09-12")` serait lu en UTC
+        // et basculerait sur la veille pour un device à l'ouest de Greenwich.
+        return formatDate(`${key}T00:00:00`, { weekday: "short", day: "numeric", month: "short" } as any);
+    };
+
     const events = useMemo(() => data?.pages.flatMap((page) => page?.events), [data?.pages]);
     const sections = useMemo(() => toDaySections(events || []), [events]);
+
+    const hasActiveFilters = !!typeFilter || onlyAttendee || onlyOwner;
+    /** `totalResults` porte le total de la requête filtrée, pas seulement les pages chargées. */
+    const totalResults = data?.pages?.[0]?.totalResults ?? events?.length ?? 0;
+    const resetFilters = () => {
+        setTypeFilter("");
+        setOnlyAttendee(false);
+        setOnlyOwner(false);
+    };
 
     return (
         <Animated.View className="flex-1 bg-mist dark:bg-ink">
@@ -187,33 +235,52 @@ export default function TripPlanning() {
                                 ))}
                             </Animated.ScrollView>
                         </View>
-                        <View className="flex-row gap-3">
-                            <Pressable className={`flex-1 shadow flex-row rounded-full justify-center items-center gap-1 p-2 ${onlyAttendee ? "bg-amber/40 dark:bg-amber/25 border border-amber" : "bg-white dark:bg-night border border-mist dark:border-white/15"}`}
-                                onPress={() => setOnlyAttendee(!onlyAttendee)}>
-                                {onlyAttendee &&
-                                    <Animated.View entering={FadeIn} exiting={FadeOut} className="rounded-full bg-amber-deep p-1">
-                                        <IconSymbol name="checkmark" color="white" size={14} />
-                                    </Animated.View>
-                                }
-                                <Text className={`${onlyAttendee ? "font-bold text-night dark:text-white" : ""} text-sm text-night dark:text-white`}>Mes participations</Text>
+                        <View className="flex-row gap-2 px-2">
+                            <Pressable
+                                onPress={() => setOnlyAttendee(!onlyAttendee)}
+                                className={`h-10 px-3 flex-row items-center gap-2 rounded-full border ${onlyAttendee
+                                    ? "bg-amber-deep border-amber-deep"
+                                    : "bg-white dark:bg-night border-mist dark:border-white/15"
+                                    }`}>
+                                <IconSymbol name="person.2.fill" color={onlyAttendee ? "#16265C" : "#9CA3AF"} size={13} />
+                                <Text className={`text-[13px] ${onlyAttendee ? "font-bold text-night" : "text-night dark:text-white"}`}>
+                                    Mes participations
+                                </Text>
                             </Pressable>
-                                                    <Pressable className={`flex-1 shadow flex-row rounded-full justify-center items-center gap-1 p-2 ${onlyOwner ? "bg-amber/40 dark:bg-amber/25 border border-amber" : "bg-white dark:bg-night border border-mist dark:border-white/15"}`}
-                                onPress={() => setOnlyOwner(!onlyOwner)}>
-                                {onlyOwner &&
-                                    <Animated.View entering={FadeIn} exiting={FadeOut} className="rounded-full bg-amber-deep p-1">
-                                        <IconSymbol name="star.fill" color="white" size={14} />
-                                    </Animated.View>
-                                }
-                                <Text className={`${onlyOwner ? "font-bold text-night dark:text-white" : ""} text-sm text-night dark:text-white`}>J&apos;organise</Text>
+                            <Pressable
+                                onPress={() => setOnlyOwner(!onlyOwner)}
+                                className={`h-10 px-3 flex-row items-center gap-2 rounded-full border ${onlyOwner
+                                    ? "bg-amber-deep border-amber-deep"
+                                    : "bg-white dark:bg-night border-mist dark:border-white/15"
+                                    }`}>
+                                <IconSymbol name="star.fill" color={onlyOwner ? "#16265C" : "#9CA3AF"} size={13} />
+                                <Text className={`text-[13px] ${onlyOwner ? "font-bold text-night" : "text-night dark:text-white"}`}>
+                                    J&apos;organise
+                                </Text>
                             </Pressable>
-</View>
+                        </View>
+                        {hasActiveFilters &&
+                            <View className="flex-row items-center justify-between px-3">
+                                <Text className="text-xs font-semibold text-gray-500 dark:text-gray-400">
+                                    {`${totalResults} activité${totalResults > 1 ? "s" : ""}`}
+                                </Text>
+                                <Pressable onPress={resetFilters} className="flex-row items-center gap-1">
+                                    <IconSymbol name="xmark.circle" color="#EE8B33" size={13} />
+                                    <Text className="text-xs font-bold text-amber-deep dark:text-amber">
+                                        Réinitialiser
+                                    </Text>
+                                </Pressable>
+                            </View>}
                     </View>
                 }
                 renderSectionHeader={({ section }) =>
                     section.key === SANS_DATE_KEY ? null : (
                         <View className="bg-mist dark:bg-ink border-b border-amber-deep dark:border-white/20 p-1 mt-6">
-                            <Text className="text-xl font-bold uppercase text-amber-deep dark:text-white">
-                                {formatDay(section.key)}
+                            <Text className={`text-xl font-bold uppercase ${section.key === todayKey
+                                ? "text-amber-deep dark:text-amber"
+                                : "text-amber-deep dark:text-white"
+                                }`}>
+                                {toSectionLabel(section.key)}
                             </Text>
                         </View>
                     )
@@ -222,6 +289,7 @@ export default function TripPlanning() {
                     <View className="pb-2">
                         <EventItem event={item}
                             user={me}
+                            unreadCount={unreadByEvent.get(item._id) ?? 0}
                             onPress={() => trip?._id && router.navigate({
                                 pathname: "/[id]/events/[eventId]",
                                 params: { id: String(id), eventId: item._id }
@@ -236,12 +304,23 @@ export default function TripPlanning() {
                             <Skeleton height={96} />
                             <Skeleton height={96} />
                         </View>
-                        :
-                        <View className="my-5 flex-1 flex-grow justify-center">
-                            <Text className="text-2xl text-night dark:text-white text-center">
-                                Aucune activité
-                            </Text>
-                        </View>
+                        : hasActiveFilters ?
+                            <View className="my-5 flex-1 flex-grow justify-center items-center gap-3">
+                                <Text className="text-lg text-night dark:text-white text-center">
+                                    Aucune activité ne correspond à ces filtres
+                                </Text>
+                                <Pressable onPress={resetFilters} className="rounded-full bg-amber-deep px-4 py-2">
+                                    <Text className="text-sm font-bold text-night">
+                                        Réinitialiser les filtres
+                                    </Text>
+                                </Pressable>
+                            </View>
+                            :
+                            <View className="my-5 flex-1 flex-grow justify-center">
+                                <Text className="text-2xl text-night dark:text-white text-center">
+                                    Aucune activité
+                                </Text>
+                            </View>
                 }
                 onEndReached={() => {
                     if (hasNextPage)

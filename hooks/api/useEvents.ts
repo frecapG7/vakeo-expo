@@ -68,7 +68,9 @@ export const useGetEvent = (tripId: any, eventId: any) => {
 
 
 const updateEvent = async (tripId: string, eventId: string, data: Event): Promise<Event> => {
-    const response = await axios.put(v3Path(`/trips/${tripId}/events/${eventId}`), data);
+    // messageCount / goodsCount sont calculés à la lecture par l'API : jamais dans le body d'écriture.
+    const { messageCount, goodsCount, ...payload } = data;
+    const response = await axios.put(v3Path(`/trips/${tripId}/events/${eventId}`), payload);
     return response.data;
 }
 

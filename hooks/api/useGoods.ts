@@ -62,7 +62,10 @@ export const usePostGood = (tripId: string) => {
     const queryClient = useQueryClient();
     return useMutation<Good, Error, Good>({
         mutationFn: (data) => postGood(tripId, data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] })
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
+        }
     });
 }
 
@@ -75,7 +78,10 @@ export const usePutGood = (tripId: string) => {
     const queryClient = useQueryClient();
     return useMutation<Good, Error, Partial<Good>>({
         mutationFn: (data) => putGood(tripId, data),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] })
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
+        }
     });
 }
 
@@ -88,7 +94,10 @@ export const useCheckGood = (tripId: string) => {
     const queryClient = useQueryClient();
     return useMutation<Good, Error, Good>({
         mutationFn: (good) => checkGood(tripId, good._id),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] })
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
+        }
     })
 }
 
@@ -105,7 +114,10 @@ export const useCheckAllGoods = (tripId: string) => {
     return useMutation({
         mutationFn: (params: { createdBy?: string, event?: string }) =>
             checkAllGoods(tripId, params.createdBy, params.event),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] })
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
+        }
     });
 }
 
@@ -119,6 +131,9 @@ export const useDeleteGood = (tripId: string) => {
 
     return useMutation<Good, Error, Good>({
         mutationFn: (data) => deleteGood(tripId, data._id),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] })
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "goods"] });
+            await queryClient.invalidateQueries({ queryKey: ["trips", tripId, "events"] });
+        }
     });
 }
