@@ -1,13 +1,18 @@
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRestrictionsForm } from "@/components/users/UserRestrictionsForm";
 import { useTrip } from "@/context/TripContext";
 import { useGetTripUser, useUpdateTripUser } from "@/hooks/api/useTrips";
+import { grantConsent, hasValidConsent, revokeConsent } from "@/hooks/storage/useConsent";
+import { openLegal } from "@/lib/legal";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Toast } from "toastify-react-native";
 
@@ -29,6 +34,14 @@ export default function TripSettings() {
             hasVegan: false
         }
     });
+
+    // Consentement art. 9 (partage des restrictions) : lu en synchrone dans
+    // MMKV, donc pas de squelette ni de flash avant l'encart d'activation.
+    // Demandé ici et pas à l'entrée dans l'app : l'accord est spécifique et
+    // éclairé parce qu'il porte sur une fonctionnalité que l'utilisateur a
+    // ouverte, pas sur un écran de bienvenue générique.
+    const [restrictionsConsent, setRestrictionsConsent] = useState(() => hasValidConsent("restrictions"));
+    const [pendingConsent, setPendingConsent] = useState(false);
 
 
     useEffect(() => {
@@ -52,6 +65,31 @@ export default function TripSettings() {
              restrictions
         });
         Toast.success("Profil modifié")
+    };
+
+
+    const handleActivateConsent = () => {
+        grantConsent("restrictions");
+        setPendingConsent(false);
+        setRestrictionsConsent(true);
+        Toast.success("Partage activé");
+    };
+
+    // Retrait du consentement (art. 7(3)) : effacer les restrictions côté
+    // serveur AVANT d'oublier l'accord — sinon les données resteraient visibles
+    // des autres membres alors que l'accord a disparu.
+    const handleRevokeConsent = async () => {
+        await updateTripUser.mutateAsync({ ...user, restrictions: [] });
+        revokeConsent("restrictions");
+        reset({
+            hasHalal: false,
+            hasKasher: false,
+            hasNoPork: false,
+            hasNoAlcohol: false,
+            hasVegan: false
+        });
+        setRestrictionsConsent(false);
+        Toast.success("Consentement retiré, restrictions effacées");
     };
 
 
@@ -113,17 +151,77 @@ export default function TripSettings() {
                         </Text>
                     </View>
 
-                    <UserRestrictionsForm control={control} />
+                    {!restrictionsConsent ? (
+                        <View className="gap-4">
+                            <Text className="text-sm text-night/70 dark:text-white/70">
+                                Ces informations sont des données sensibles au sens du RGPD
+                                (convictions religieuses ou philosophiques). Elles ne sont
+                                collectées qu&apos;avec ton accord, et seront visibles par les
+                                autres membres de ce voyage pour organiser les repas.
+                            </Text>
 
-                    {isDirty && (
-                        <Animated.View entering={FadeIn}>
+                            <Pressable
+                                accessibilityRole="link"
+                                onPress={() => openLegal("privacy")}
+                                className="flex-row items-center gap-2 active:opacity-70"
+                            >
+                                <IconSymbol name="doc.plaintext" size={16} color="#EE8B33" />
+                                <Text className="text-sm font-semibold text-amber-deep dark:text-amber">
+                                    Ce que devient cette information
+                                </Text>
+                            </Pressable>
+
+                            <Pressable
+                                accessibilityRole="checkbox"
+                                accessibilityState={{ checked: pendingConsent }}
+                                onPress={() => {
+                                    Haptics.selectionAsync();
+                                    setPendingConsent(!pendingConsent);
+                                }}
+                                className="flex-row items-center gap-3 active:opacity-80"
+                            >
+                                <View className="w-7 h-7">
+                                    <Checkbox checked={pendingConsent} />
+                                </View>
+                                <Text className="flex-1 text-sm text-night dark:text-white">
+                                    J&apos;accepte que mes restrictions soient partagées avec les
+                                    membres de ce voyage.
+                                </Text>
+                            </Pressable>
+
                             <Button
                                 variant="contained"
-                                title="Modifier"
-                                isLoading={updateTripUser.isPending}
-                                onPress={handleSubmit(onSubmit)}
+                                title="Activer"
+                                disabled={!pendingConsent}
+                                onPress={handleActivateConsent}
                             />
-                        </Animated.View>
+                        </View>
+                    ) : (
+                        <>
+                            <UserRestrictionsForm control={control} />
+
+                            {isDirty && (
+                                <Animated.View entering={FadeIn}>
+                                    <Button
+                                        variant="contained"
+                                        title="Modifier"
+                                        isLoading={updateTripUser.isPending}
+                                        onPress={handleSubmit(onSubmit)}
+                                    />
+                                </Animated.View>
+                            )}
+
+                            <Pressable
+                                accessibilityRole="button"
+                                disabled={updateTripUser.isPending}
+                                onPress={handleRevokeConsent}
+                                className="active:opacity-70"
+                            >
+                                <Text className="text-xs text-center text-danger">
+                                    Retirer mon consentement et effacer mes restrictions
+                                </Text>
+                            </Pressable>
+                        </>
                     )}
                 </View>
 

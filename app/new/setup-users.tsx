@@ -1,8 +1,10 @@
 import { TripUsersForm } from "@/components/trips/TripUsersForm";
+import { ConsentNotice } from "@/components/consent/ConsentNotice";
 import { Button } from "@/components/ui/Button";
 import { Screen } from "@/components/ui/Screen";
 import styles from "@/constants/Styles";
 import { usePostTrip } from "@/hooks/api/useTrips";
+import { grantConsent, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip } from "@/hooks/storage/useStorageTrips";
 import { Trip } from "@/types/models";
 import { useRouter } from "expo-router";
@@ -22,6 +24,12 @@ export default function NewTripUsers() {
     const router = useRouter();
 
     const onSubmit = async (data: any) => {
+        // Acceptation des CGU/PC : enregistrée au moment où le siège se crée,
+        // pas au lancement de l'app (cf. components/consent/ConsentNotice).
+        // `hasValidConsent` évite d'écraser la date de la première acceptation.
+        if (!hasValidConsent("cgu"))
+            grantConsent("cgu");
+
         const result = await postTrip.mutateAsync(data);
         // v3 : stockage lean — encodedId + credentials du créateur.
         // name/image ne sont plus stockés : l'affichage vit sur l'hydrate batch (POST /v3/trips/batch).
@@ -59,12 +67,13 @@ export default function NewTripUsers() {
                         <TripUsersForm control={control} selected={0} />
                     </View>
 
-                    <View>
+                    <View className="gap-3">
                         <Button variant="contained"
                             title="Suivant"
                             onPress={handleSubmit(onSubmit)}
                             isLoading={postTrip.isPending}>
                         </Button>
+                        <ConsentNotice />
                     </View>
                 </Animated.ScrollView>
 

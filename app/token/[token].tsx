@@ -1,10 +1,12 @@
 import { FormText } from "@/components/form/FormText";
+import { ConsentNotice } from "@/components/consent/ConsentNotice";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Screen } from "@/components/ui/Screen";
 import { JoinTripResponse, SeatCandidate, useJoinTrip, useResolveToken } from "@/hooks/api/useTokens";
 import { useGetTripUser } from "@/hooks/api/useTrips";
+import { grantConsent, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip, useGetStorageTrip } from "@/hooks/storage/useStorageTrips";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -89,6 +91,11 @@ export default function TokenRedirectionPage() {
             goToTrip();
             return;
         }
+        // Acceptation des CGU/PC enregistrée au moment où le siège est réclamé
+        // (cf. components/consent/ConsentNotice) : pas de porte au lancement.
+        if (!hasValidConsent("cgu"))
+            grantConsent("cgu");
+
         try {
             // Changement de siège : le header x-user-token porte l'ancien siège
             // (storage non purgé) — le back libère l'ancien et réclame le nouveau
@@ -344,6 +351,9 @@ export default function TokenRedirectionPage() {
                         onPress={onConfirm}
                         disabled={!selected || (selected === "new" && !String(nameValue ?? "").trim())}
                     />
+                    <View className="mt-3">
+                        <ConsentNotice />
+                    </View>
                 </View>
             </KeyboardAvoidingView>
         </Screen>

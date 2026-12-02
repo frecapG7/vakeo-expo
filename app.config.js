@@ -138,6 +138,10 @@ export default {
     },
     extra: {
       router: {},
+      // Base des documents légaux (CGU + politique de confidentialité). Lue à
+      // l'exécution par `lib/legal.ts` via expo-constants : APP_ENVIRONMENT
+      // n'existe qu'ici, au build, pas dans le bundle.
+      legalUrl: IS_PRODUCTION ? 'https://allinapp.fr' : 'https://frecap-integ.ovh/allin',
       eas: {
         projectId: 'efe585ed-3046-49de-b34c-795cba4467fe',
       },

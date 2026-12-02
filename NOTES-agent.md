@@ -138,6 +138,15 @@ pm ci). Nouvelle **CI advisory** (ci.yml, PR + push main/master/develop) : lint/
 - versionCode : pas de dérive possible — la CI prébuilde depuis pp.config.js (computeVersionCode(packageJson.version)), le 
 pm version du workflow release alimente le tag checkout ; le ersionCode 20600 de ndroid/app/build.gradle local est inert en CI.
 
+## Consentement RGPD (#137) — posé le 2026-12-01
+
+- **Deux consentements séparés** (amendement commenté dans #137) : CGU/PC (art. 6, obligatoire) et partage des restrictions alimentaires (art. 9, refusable). Une case unique rendrait le second non libre (art. 7(4)), donc invalide.
+- **Source unique** : `lib/legal.ts` — `LEGAL_URLS` (base `extra.legalUrl` d'`app.config.js` via `IS_PRODUCTION`), `LEGAL_VERSION` et `RESTRICTIONS_CONSENT_VERSION` volontairement indépendantes. `openLegal` = navigateur in-app, repli `Linking`. Ne jamais basculer sur `process.env.APP_ENVIRONMENT` : il vaut `undefined` dans le bundle (seul `EXPO_PUBLIC_*` est inliné), tous les builds partiraient sur l'intégration.
+- **Persistance** : `hooks/storage/useConsent.ts` — clés MMKV `consent.cgu` / `consent.restrictions`, `{ version, acceptedAt }`, lecture synchrone (aucun état de chargement, aucun flash). Parsing pur isolé dans `lib/consent.ts` (+ `lib/consent.test.js`) : un enregistrement illisible est traité comme absent, jamais comme valide.
+- **Mention d'acceptation, pas de porte** : `components/consent/ConsentNotice.tsx` (texte + liens, **sans case à cocher**) est posé dans les deux flows qui créent un siège — `/new/setup-users` (création) et `token/[token].tsx` (join). `grantConsent("cgu")` est enregistré à ce moment-là, jamais au lancement : pas de mur devant une home vide, et aucune donnée n'existe avant le siège. Base légale des CGU = contrat, la poursuite du parcours vaut acceptation (décision 2026-12-01, après revue UX : la case faisait fuir).
+- **Restrictions** : consentement art. 9 demandé dans la carte de `app/[id]/settings/index.tsx` (case jamais pré-cochée — CJUE *Planet49* — encart explicatif + lien PC). Retrait = PUT `restrictions: []` PUIS `revokeConsent` (art. 7(3)) : effacer côté serveur avant d'oublier l'accord.
+- **Limite assumée** : consentement local = déclaration, pas preuve opposable (MMKV chiffré à clé en dur, modifiable hors ligne, effacé à la réinstallation). Le champ côté back reste indispensable.
+
 ## Sujets en cours
 
 1. **Migration API v1 → v3** (chantier principal, plan détaillé dans `docs/plan-migration-v3.md`) :

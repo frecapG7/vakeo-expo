@@ -8,7 +8,7 @@ import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import * as Sentry from '@sentry/react-native';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { MenuProvider } from "react-native-popup-menu";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -48,7 +48,7 @@ const queryClient = new QueryClient({});
 // layout est remonté (fast refresh) : le promise vit au niveau module.
 let migrationRun: Promise<void> | null = null;
 
-const MigrationGate = ({ children, onDone }: { children: ReactNode, onDone: () => void }) => {
+const MigrationGate = ({ onDone }: { onDone: () => void }) => {
   const { mutateAsync } = useMigrate();
 
   useEffect(() => {
@@ -128,12 +128,14 @@ export default Sentry.wrap(function RootLayout() {
         }}>
           <SafeAreaProvider>
             <MenuProvider>
+              {/* Migration technique avant tout montage (aucun écran ne doit
+                  lancer de requête pendant la réécriture des ids). L'acceptation
+                  des CGU/PC n'est plus une porte ici : elle est portée par les
+                  flows qui créent un siège (cf. components/consent/ConsentNotice). */}
               {migrationDone ? (
                 <RootNav />
               ) : (
-                <MigrationGate onDone={() => setMigrationDone(true)}>
-                  <RootNav />
-                </MigrationGate>
+                <MigrationGate onDone={() => setMigrationDone(true)} />
               )}
 
               {/* Icônes custom : toastify-react-native rend ses icônes par défaut via
