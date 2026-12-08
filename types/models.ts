@@ -1,3 +1,5 @@
+import type { ConsentPayload } from "@/lib/consent";
+
 export interface Location {
     coordinates: [number, number],
     displayName: string,
@@ -44,7 +46,12 @@ export interface TripUser {
     avatar?: string,
     restrictions?: string[],
     /** Siège déjà réclamé (marqueur v3 du GET /trips) — grisé dans le sélecteur de siège. */
-    claimed?: boolean
+    claimed?: boolean,
+    /**
+     * Consentements RGPD enregistrés sur le siège, un par scope. Absent = « jamais
+     * demandé » ; `revokedAt` renseigné = accord retiré (cf. `lib/consent.ts`).
+     */
+    consent?: ConsentPayload
 }
 
 

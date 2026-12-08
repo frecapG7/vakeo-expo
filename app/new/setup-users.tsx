@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Screen } from "@/components/ui/Screen";
 import styles from "@/constants/Styles";
 import { usePostTrip } from "@/hooks/api/useTrips";
-import { grantConsent, hasValidConsent } from "@/hooks/storage/useConsent";
+import { grantConsent, getConsentPayload, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip } from "@/hooks/storage/useStorageTrips";
 import { Trip } from "@/types/models";
 import { useRouter } from "expo-router";
@@ -30,7 +30,13 @@ export default function NewTripUsers() {
         if (!hasValidConsent("cgu"))
             grantConsent("cgu");
 
-        const result = await postTrip.mutateAsync(data);
+        // L'accord part dans l'écriture qui crée le siège du créateur, pas dans une
+        // seconde requête : le back le refuse sur une entrée de `users` (400), et un
+        // siège ne doit jamais exister sans l'accord que son titulaire vient de donner.
+        const result = await postTrip.mutateAsync({
+            ...data,
+            consent: getConsentPayload("cgu")
+        });
         // v3 : stockage lean — encodedId + credentials du créateur.
         // name/image ne sont plus stockés : l'affichage vit sur l'hydrate batch (POST /v3/trips/batch).
         await addStorageTrip.mutateAsync({

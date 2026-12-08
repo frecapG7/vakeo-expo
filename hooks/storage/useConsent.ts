@@ -1,4 +1,10 @@
-import { parseConsentRecord, type ConsentRecord } from "@/lib/consent";
+import {
+    isConsentActive,
+    parseConsentRecord,
+    type ConsentPayload,
+    type ConsentRecord,
+    type ConsentScope
+} from "@/lib/consent";
 import { LEGAL_VERSION, RESTRICTIONS_CONSENT_VERSION } from "@/lib/legal";
 import { storage } from "@/storage";
 
@@ -9,17 +15,21 @@ import { storage } from "@/storage";
  * pas le consentement au partage des restrictions alimentaires, qui relèvent de
  * l'art. 9 et exigent un accord spécifique.
  *
- * Limite assumée : ceci est une DÉCLARATION, pas une preuve opposable. MMKV est
- * chiffré avec une clé en dur (`storage/index.tsx`), la valeur est modifiable
- * hors ligne et une réinstallation l'efface. Le champ côté back reste
- * indispensable — cette couche ne fait que rendre le consentement visible,
- * révocable et versionné en attendant.
+ * MMKV est un MIROIR, pas la source de vérité : le siège (champ `consent` des
+ * routes v3) fait foi. Ce cache synchrone évite de redemander l'accord au
+ * lancement et de dépendre du réseau pour afficher la bonne carte, mais une
+ * réinstallation l'efface — c'est la lecture du siège qui rattrape ce cas
+ * (`isConsentGranted`, cf. settings). Corollaire : la valeur locale ne prouve
+ * rien à elle seule, MMKV étant chiffré avec une clé en dur et modifiable hors
+ * ligne.
+ *
+ * La clé est globale à l'appareil, pas au siège : l'accord est demandé une fois
+ * par appareil et par version de texte, jamais par voyage. Les restrictions, elles,
+ * restent par siège côté back.
  *
  * Lecture synchrone (MMKV l'est) : aucun état de chargement, donc aucun flash
  * d'écran au démarrage.
  */
-
-export type ConsentScope = "cgu" | "restrictions";
 
 const KEYS: Record<ConsentScope, string> = {
     cgu: "consent.cgu",
@@ -43,9 +53,28 @@ export const getConsent = (scope: ConsentScope): ConsentRecord | null => {
     return record;
 };
 
-/** Vrai si un consentement existe ET porte sur la version courante du texte. */
+/** Vrai si un consentement local existe ET porte sur la version courante du texte. */
 export const hasValidConsent = (scope: ConsentScope): boolean =>
-    getConsent(scope)?.version === VERSIONS[scope];
+    isConsentActive(getConsent(scope), VERSIONS[scope]);
+
+/**
+ * Vrai si le siège porte déjà ce consentement, non révoqué, sur la version
+ * courante. Même règle que la version locale, autre source : c'est ce qui évite
+ * de redemander l'accord après une réinstallation, qui vide MMKV.
+ */
+export const isConsentGranted = (scope: ConsentScope, consent?: ConsentPayload | null): boolean =>
+    isConsentActive(consent?.[scope], VERSIONS[scope]);
+
+/**
+ * Charge utile `consent` des routes v3, à envoyer dans l'écriture qui crée ou met
+ * à jour le siège. `undefined` quand rien n'est accepté sur cet appareil : le back
+ * distingue « jamais demandé » (champ absent) d'un refus, on ne lui envoie pas un
+ * objet vide.
+ */
+export const getConsentPayload = (scope: ConsentScope): ConsentPayload | undefined => {
+    const record = getConsent(scope);
+    return record ? { [scope]: record } : undefined;
+};
 
 export const grantConsent = (scope: ConsentScope): ConsentRecord => {
     const record: ConsentRecord = {

@@ -6,8 +6,9 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Screen } from "@/components/ui/Screen";
 import { JoinTripResponse, SeatCandidate, useJoinTrip, useResolveToken } from "@/hooks/api/useTokens";
 import { useGetTripUser } from "@/hooks/api/useTrips";
-import { grantConsent, hasValidConsent } from "@/hooks/storage/useConsent";
+import { grantConsent, getConsentPayload, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip, useGetStorageTrip } from "@/hooks/storage/useStorageTrips";
+import type { ConsentPayload } from "@/lib/consent";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -78,9 +79,10 @@ export default function TokenRedirectionPage() {
     };
 
     // Privé : le joinToken (valeur du lien) doit voyager avec le seat choisi (spec v3).
-    const claimSeat = (tripUserId: string) => joinTrip.mutateAsync({
+    const claimSeat = (tripUserId: string, consent: ConsentPayload | undefined) => joinTrip.mutateAsync({
         ...(resolved?.trip.isPrivate && { joinToken: token }),
-        tripUserId
+        tripUserId,
+        consent
     });
 
     const onConfirm = async () => {
@@ -96,14 +98,20 @@ export default function TokenRedirectionPage() {
         if (!hasValidConsent("cgu"))
             grantConsent("cgu");
 
+        // Rejoué à chaque join : le back l'enregistre sur le siège réellement
+        // détenu au retour, et le rejeu d'une version déjà acceptée est un no-op
+        // (la date de première acceptation ne bouge pas). C'est ce qui réaligne le
+        // siège quand un leave ou un changement de siège en a effacé la trace.
+        const consent = getConsentPayload("cgu");
+
         try {
             // Changement de siège : le header x-user-token porte l'ancien siège
             // (storage non purgé) — le back libère l'ancien et réclame le nouveau
             // dans la même transaction. Si le join échoue, rien n'a été consommé :
             // l'ancien siège et son token restent intacts.
             const response = selected === "new"
-                ? await joinTrip.mutateAsync({ name: String(nameValue ?? "").trim() })
-                : await claimSeat(selected._id);
+                ? await joinTrip.mutateAsync({ name: String(nameValue ?? "").trim(), consent })
+                : await claimSeat(selected._id, consent);
             await finishJoin(response);
         } catch (err) {
             // Seat pris, plus de place… : toast déjà porté par l'interceptor.

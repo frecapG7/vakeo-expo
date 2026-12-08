@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { UserRestrictionsForm } from "@/components/users/UserRestrictionsForm";
 import { useTrip } from "@/context/TripContext";
 import { useGetTripUser, useUpdateTripUser } from "@/hooks/api/useTrips";
-import { grantConsent, hasValidConsent, revokeConsent } from "@/hooks/storage/useConsent";
+import { getConsent, getConsentPayload, grantConsent, hasValidConsent, isConsentGranted, revokeConsent } from "@/hooks/storage/useConsent";
 import { openLegal } from "@/lib/legal";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -40,8 +40,17 @@ export default function TripSettings() {
     // Demandé ici et pas à l'entrée dans l'app : l'accord est spécifique et
     // éclairé parce qu'il porte sur une fonctionnalité que l'utilisateur a
     // ouverte, pas sur un écran de bienvenue générique.
-    const [restrictionsConsent, setRestrictionsConsent] = useState(() => hasValidConsent("restrictions"));
     const [pendingConsent, setPendingConsent] = useState(false);
+
+    // Deux sources, dérivées à chaque rendu : le siège, qui fait foi, et le cache
+    // local qui couvre le cas courant. Rien à synchroniser — les deux écritures
+    // passent par les handlers ci-dessous et font transitionner l'état de la
+    // mutation React Query, donc la lecture MMKV n'est jamais périmée. Le siège
+    // rattrape une réinstallation, qui vide MMKV, et un changement d'appareil.
+    // Aucun flash possible : l'écran rend le squelette tant que `user` n'est pas
+    // résolu, donc cet encart n'est jamais monté avant que la donnée soit là.
+    const restrictionsConsent = isConsentGranted("restrictions", user?.consent)
+        || hasValidConsent("restrictions");
 
 
     useEffect(() => {
@@ -62,24 +71,48 @@ export default function TripSettings() {
         const restrictions = Object.keys(formData).filter(key => formData[key]);
         await updateTripUser.mutateAsync({
             ...user,
-             restrictions
+            restrictions,
+            // Rejeu de l'accord déjà donné (no-op côté back) : un siège dont le
+            // record a été effacé par un leave se réaligne à la première mise à
+            // jour, sans redemander l'accord à l'utilisateur.
+            consent: getConsentPayload("restrictions")
         });
         Toast.success("Profil modifié")
     };
 
 
-    const handleActivateConsent = () => {
-        grantConsent("restrictions");
+    const handleActivateConsent = async () => {
+        const record = grantConsent("restrictions");
+        try {
+            // L'accord part dans la même écriture que le siège : si la charge utile
+            // est refusée, le back rejette avant toute mutation.
+            await updateTripUser.mutateAsync({ ...user, consent: { restrictions: record } });
+        } catch (err) {
+            // L'accord n'a pas atteint le siège : on ne garde pas un consentement
+            // local que le serveur ignore, sinon la carte disparaîtrait au prochain
+            // montage sans que rien n'ait été déclaré. Le toast vient de l'interceptor.
+            revokeConsent("restrictions");
+            console.error("Consentement restrictions : échec de l'enregistrement sur le siège", err);
+            return;
+        }
         setPendingConsent(false);
-        setRestrictionsConsent(true);
         Toast.success("Partage activé");
     };
 
     // Retrait du consentement (art. 7(3)) : effacer les restrictions côté
     // serveur AVANT d'oublier l'accord — sinon les données resteraient visibles
-    // des autres membres alors que l'accord a disparu.
+    // des autres membres alors que l'accord a disparu. Le retrait part avec la
+    // version acceptée : sans elle, le back ne peut pas horodater la révocation.
     const handleRevokeConsent = async () => {
-        await updateTripUser.mutateAsync({ ...user, restrictions: [] });
+        const acceptedVersion = getConsent("restrictions")?.version
+            ?? user?.consent?.restrictions?.version;
+        await updateTripUser.mutateAsync({
+            ...user,
+            restrictions: [],
+            consent: acceptedVersion
+                ? { restrictions: { version: acceptedVersion, revokedAt: new Date().toISOString() } }
+                : undefined
+        });
         revokeConsent("restrictions");
         reset({
             hasHalal: false,
@@ -88,7 +121,6 @@ export default function TripSettings() {
             hasNoAlcohol: false,
             hasVegan: false
         });
-        setRestrictionsConsent(false);
         Toast.success("Consentement retiré, restrictions effacées");
     };
 

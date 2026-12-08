@@ -1,4 +1,5 @@
 import { v3Path } from "@/lib/api-v3";
+import type { ConsentPayload } from "@/lib/consent";
 import axios from "@/lib/axios";
 import { Trip, TripUser } from "@/types/models";
 import { Dashboard } from "@/types/responses";
@@ -13,13 +14,21 @@ export interface PostTripResponse {
   credentials: { _id: string, name: string, token: string }
 }
 
-const postTrip = async (trip: Omit<Trip, '_id'>): Promise<PostTripResponse> => {
+/**
+ * Corps du POST /v3/trips. `consent` voyage à côté du trip et le back l'enregistre
+ * sur le siège du créateur, dans l'écriture qui le crée. Il refuse (400) un
+ * `consent` posé sur une entrée de `users` : l'accord appartient au titulaire du
+ * siège, pas à qui le crée.
+ */
+export type PostTripInput = Omit<Trip, '_id'> & { consent?: ConsentPayload };
+
+const postTrip = async (trip: PostTripInput): Promise<PostTripResponse> => {
   const response = await axios.post(v3Path("/trips"), trip);
   return response?.data;
 };
 
 export const usePostTrip = () => {
-  return useMutation<PostTripResponse, Error, Omit<Trip, '_id'>>({
+  return useMutation<PostTripResponse, Error, PostTripInput>({
     mutationFn: (data) => postTrip(data),
   });
 };
