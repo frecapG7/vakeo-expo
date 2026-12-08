@@ -1,3 +1,4 @@
+import { TripEssentialsCard } from "@/components/affiliate/TripEssentialsCard";
 import { TripActionCard } from "@/components/trips/TripActionCard";
 import { TripActionsDropdown } from "@/components/trips/TripActionsDropdown";
 import { Avatar, AvatarsGroup } from "@/components/ui/Avatar";
@@ -81,6 +82,12 @@ export default function ItemDetails() {
 
     const isSingleStop = Number(dashboard?.stops?.count) === 1;
     const hasStops = Number(dashboard?.stops?.count) > 0;
+
+    // Bloc « À prévoir » : il n'a de sens que tant que le voyage n'est pas
+    // terminé — une fois rentré, il n'y a plus rien à prévoir et un bloc
+    // commercial résiduel coûte plus de confiance qu'il ne rapporte.
+    const tripEnd = trip?.endDate ?? trip?.startDate;
+    const showEssentials = !tripEnd || !dayjs(tripEnd).isBefore(dayjs(), "day");
 
     return (
         <>
@@ -280,6 +287,8 @@ export default function ItemDetails() {
                 </View>
 
             </View>
+
+            {showEssentials && <TripEssentialsCard />}
 
         </Animated.ScrollView>
         <GlassHeaderBar
