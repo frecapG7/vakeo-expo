@@ -89,7 +89,11 @@ const MAPPING = {
   "flag.fill": "flag",
   "person.2": "people-outline",
   "plus.circle.fill": "add-circle",
-  "nosign": "do-not-disturb"
+  "nosign": "do-not-disturb",
+  "ticket": "confirmation-number",
+  "bus": "directions-bus",
+  "shield": "verified-user",
+  "sim": "sim-card"
 } satisfies Record<string, MaterialIconName>;
 
 /**
