@@ -1,4 +1,5 @@
 import { v3Path } from "@/lib/api-v3";
+import type { ConsentPayload } from "@/lib/consent";
 import axios from "@/lib/axios";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -54,11 +55,16 @@ export const useResolveToken = (value?: string) => {
  * POST /v3/trips/:encodedId/join — réclamer un siège + recevoir le token du seat.
  * Privé : { joinToken, tripUserId } — le joinToken est la valeur du lien de partage.
  * Public : { tripUserId } (reprendre un seat existant) ou { name } (créer le sien).
+ *
+ * `consent` est enregistré sur le siège réellement détenu au retour, jamais sur
+ * celui qu'on quitte. On le rejoue à chaque join : le back est idempotent, donc le
+ * rejeu ne déplace pas `acceptedAt` et réaligne un siège libéré puis réclamé.
  */
 export interface JoinTripInput {
     joinToken?: string,
     tripUserId?: string,
-    name?: string
+    name?: string,
+    consent?: ConsentPayload
 }
 
 export interface JoinTripResponse {

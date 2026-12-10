@@ -8,7 +8,7 @@ import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import * as Sentry from '@sentry/react-native';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { MenuProvider } from "react-native-popup-menu";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -18,19 +18,20 @@ import '../global.css';
 Sentry.init({
   dsn: 'https://837ddb9d49c31b44a1245d82bbe43a23@o4510143029837824.ingest.de.sentry.io/4510143037046864',
 
+  // Crashs et erreurs uniquement. La session replay est retirée : elle
+  // enregistrait l'écran — noms, conversations, restrictions alimentaires
+  // (données de santé, art. 9) — et les taux 10 % de sessions / 100 % sur
+  // erreur en faisaient une collecte de masse, pas un débogage ponctuel.
+  // L'intégration feedback part aussi : aucun `showFeedbackWidget` dans l'app,
+  // elle ne servait rien. Le module natif replay reste lié par la dépendance,
+  // il est simplement inactif : pas de rebuild requis pour ce changement.
+
   // Adds more context data to events (IP address, cookies, user, etc.)
   // For more information, see docs: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
+  // Minimisation : l'IP et l'identité de l'utilisateur n'aident pas à lire une
+  // stack trace, elles n'ont pas à sortir de l'app.
+  sendDefaultPii: false,
 
-  // Enable Logs
-  // enableLogs: true,
-
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
-  integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
-
-  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
-  // spotlight: __DEV__,
   // base this on env
   enabled: !__DEV__,
 });
@@ -48,7 +49,7 @@ const queryClient = new QueryClient({});
 // layout est remonté (fast refresh) : le promise vit au niveau module.
 let migrationRun: Promise<void> | null = null;
 
-const MigrationGate = ({ children, onDone }: { children: ReactNode, onDone: () => void }) => {
+const MigrationGate = ({ onDone }: { onDone: () => void }) => {
   const { mutateAsync } = useMigrate();
 
   useEffect(() => {
@@ -128,12 +129,14 @@ export default Sentry.wrap(function RootLayout() {
         }}>
           <SafeAreaProvider>
             <MenuProvider>
+              {/* Migration technique avant tout montage (aucun écran ne doit
+                  lancer de requête pendant la réécriture des ids). L'acceptation
+                  des CGU/PC n'est plus une porte ici : elle est portée par les
+                  flows qui créent un siège (cf. components/consent/ConsentNotice). */}
               {migrationDone ? (
                 <RootNav />
               ) : (
-                <MigrationGate onDone={() => setMigrationDone(true)}>
-                  <RootNav />
-                </MigrationGate>
+                <MigrationGate onDone={() => setMigrationDone(true)} />
               )}
 
               {/* Icônes custom : toastify-react-native rend ses icônes par défaut via

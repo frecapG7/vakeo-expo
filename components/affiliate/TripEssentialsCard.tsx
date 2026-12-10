@@ -23,10 +23,20 @@ const ICON_BY_DOMAIN: Record<string, IconSymbolName> = {
  * indistinguable d'un lien d'un ami, et le swipe copier/supprimer n'a pas de
  * sens sur un lien tracké.
  *
- * Pas de badge par ligne : le bloc entier est commercial, donc une mention
- * unique en pied satisfait la transparence sans coller une étiquette sur
- * chaque ligne. Ouvrir `merchant.url` en direct ne perd rien — c'est le
- * résolveur qui ajoute le tracking, et il est fail-open.
+ * Le bloc est commercial, donc il doit se lire comme tel **avant** le clic :
+ * marqueur « Partenaires » dans l'en-tête, bordure ambre qui le sort du blanc
+ * des cartes du voyage, et mention en pied. Pas de badge par ligne — autant
+ * d'étiquettes que de lignes se lit comme un bandeau publicitaire, et la ligne
+ * elle-même devient moins lisible ; un marqueur unique par bloc dit la même
+ * chose plus clairement.
+ *
+ * La mention de pied est en `night/60`, pas en `/40` : c'est l'information la
+ * plus engageante de l'écran, elle ne peut pas être la moins lisible. Les quatre
+ * marchands du catalogue portent un `awinmid`, donc **tous** les liens du bloc
+ * sont affiliés — « certains liens » sous-déclarait la réalité.
+ *
+ * Ouvrir `merchant.url` en direct ne perd rien — c'est le résolveur qui ajoute
+ * le tracking, et il est fail-open.
  */
 export const TripEssentialsCard = () => {
 
@@ -39,11 +49,18 @@ export const TripEssentialsCard = () => {
     };
 
     return (
-        <View className="mx-4 mt-5">
-            <Text className="text-lg font-bold mb-2 text-night dark:text-white">
-                À prévoir
-            </Text>
-            <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 overflow-hidden">
+        <View className="mx-4 mt-6 mb-6">
+            <View className="flex-row items-center justify-between gap-2 mb-2">
+                <Text className="text-lg font-bold text-night dark:text-white">
+                    À prévoir
+                </Text>
+                <View className="rounded-full bg-amber/40 dark:bg-amber/25 px-2 py-0.5">
+                    <Text className="text-[10px] font-bold uppercase text-night dark:text-amber">
+                        Partenaires
+                    </Text>
+                </View>
+            </View>
+            <View className="rounded-2xl bg-white dark:bg-night border border-amber/30 dark:border-amber/25 overflow-hidden">
                 {AFFILIATE_MERCHANTS.map((merchant, index) => (
                     <Pressable
                         key={merchant.domain}
@@ -65,8 +82,8 @@ export const TripEssentialsCard = () => {
                     </Pressable>
                 ))}
             </View>
-            <Text className="text-xs text-night/40 dark:text-white/40 mt-2">
-                Certains liens de ce bloc sont des liens partenaires.
+            <Text className="text-xs text-night/60 dark:text-white/60 mt-2">
+                Liens partenaires : nous percevons une commission sur ces liens, sans surcoût pour toi.
             </Text>
         </View>
     );

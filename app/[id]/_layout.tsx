@@ -4,10 +4,10 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Screen } from "@/components/ui/Screen";
 import { TripContext, TripStatus } from "@/context/TripContext";
 import { useGetTrip, useGetTripUser } from "@/hooks/api/useTrips";
-import { useGetStorageTrip } from "@/hooks/storage/useStorageTrips";
+import { useDeleteStorageTrip, useGetStorageTrip } from "@/hooks/storage/useStorageTrips";
 import { useGlassHeaderOptions } from "@/hooks/styles/useGlassHeaderOptions";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 
 export default function TripDetailsLayout() {
@@ -25,21 +25,58 @@ export default function TripDetailsLayout() {
         enabled: !!storageTrip?.user
     });
 
+    const deleteStorageTrip = useDeleteStorageTrip();
+
     const glass = useGlassHeaderOptions();
 
     // Tri-state 403 v3 : le contexte porte le statut de résolution (cf. TripContext).
     const status: TripStatus = forbidden ? "forbidden" : isLoading ? "loading" : "ready";
     const contextValue = useMemo(() => ({ me, trip: trip!, status }), [me, trip, status]);
 
-    useEffect(() => {
-        if (!forbidden && !!storageTrip && !storageTrip.user)
-            router.navigate('./pick-user');
-    }, [router, storageTrip, forbidden]);
+    // Voyage en stockage sans siège : il n'y a plus de chemin de récupération.
+    // L'ancien fallback `pick-user` ne pouvait de toute façon pas aboutir sur un
+    // voyage privé (403 sans token), et en public il ne restait qu'un cas
+    // résiduel de migration v1 → v3, désormais retiré (cf. #142). Sans siège il
+    // n'y a ni `me` ni token : aucun écran `[id]/*` ne peut fonctionner.
+    const orphanSeat = !!storageTrip && !storageTrip.user;
 
+    if (orphanSeat) {
+        return (
+            <Screen className="flex-1 bg-mist dark:bg-ink">
+                <View className="flex-1 items-center justify-center gap-3 px-6">
+                    <View className="w-20 h-20 rounded-full bg-amber/15 justify-center items-center mb-2">
+                        <IconSymbol name="person.circle" size={36} color="#EE8B33" />
+                    </View>
+                    <Text className="text-xl font-bold text-night dark:text-white text-center">
+                        Aucun profil
+                    </Text>
+                    <Text className="text-sm text-night/50 dark:text-white/50 text-center mb-4">
+                        Ce voyage n&apos;est relié à aucun profil sur cet appareil. Ouvre le lien de partage de l&apos;organisateur pour reprendre ta place.
+                    </Text>
+                    <Button
+                        title="Retirer ce voyage"
+                        variant="contained"
+                        className="w-full"
+                        isLoading={deleteStorageTrip.isPending}
+                        onPress={async () => {
+                            await deleteStorageTrip.mutateAsync(String(id));
+                            router.dismissAll();
+                        }}
+                    />
+                    <Button
+                        title="Retour à l'accueil"
+                        variant="outlined"
+                        className="w-full"
+                        onPress={() => router.dismissAll()}
+                    />
+                </View>
+            </Screen>
+        );
+    }
 
     // Lecture privée refusée (403) : écran d'état à la place de la Stack — les
-    // écrans [id]/* assument un trip résolu, ils ne doivent pas monter. Pattern
-    // des états pick-user (carte lock ambre, charte All In).
+    // écrans [id]/* assument un trip résolu, ils ne doivent pas monter. Même
+    // pattern que l'état « Aucun profil » ci-dessus (cercle ambre, charte All In).
     if (forbidden) {
         return (
             <Screen className="flex-1 bg-mist dark:bg-ink">
@@ -74,12 +111,6 @@ export default function TripDetailsLayout() {
                 <Stack.Screen name="(tabs)" options={{
                     headerShown: false,
                     title: trip?.name || "",
-                }} />
-                <Stack.Screen name="pick-user" options={{
-                    presentation: "modal",
-                    title: "Choisis qui tu es",
-                    headerLeft: () => <></>
-
                 }} />
                 <Stack.Screen name="edit-general"
                     options={{
