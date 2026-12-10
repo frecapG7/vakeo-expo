@@ -76,7 +76,7 @@ Layout / safe area : `GestureHandlerRootView` monté **une fois** dans `app/_lay
 
 ### Client (`lib/axios.js`)
 
-- `baseURL` = `EXPO_PUBLIC_API_URL`, header `x-api-key` = `EXPO_PUBLIC_API_KEY`, timeout 10 s.
+- `baseURL` = `EXPO_PUBLIC_API_URL`, header `x-api-key` = `EXPO_PUBLIC_API_KEY`, timeout 10 s. Depuis la Phase 7 (2026-12-10) la baseURL **porte le préfixe de version** (`https://allinapp.fr/api/v3`) : `v3Path` ne fait plus que normaliser le slash initial.
 - **Interceptor de requête (auth v3)** : déduit l'encodedId du trip de l'URL (`/trips/<id>/…`, toutes versions) et lit `trips.<id>.token` dans MMKV de façon synchrone au moment de la requête → header `x-user-token`. Pas d'état global, pas de course au montage. Requêtes non trip-scopées : pas de header.
 - Interceptor de réponse : toasts génériques par statut (401/403/404/500), `console.error`, rethrow ; `skipToastStatuses` par requête pour les statuts attendus.
 - **Pas de gestion différenciée 401-token-expiré** — les toasts sont en français en dur.
