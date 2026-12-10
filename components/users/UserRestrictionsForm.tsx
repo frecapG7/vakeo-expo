@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { IconSymbol } from "@/components/ui/IconSymbol";
-import { translateRestriction } from "@/lib/userUtils";
+import { RESTRICTIONS, translateRestriction } from "@/lib/userUtils";
 import { useController } from "react-hook-form";
 import { Pressable, Text, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
@@ -13,8 +13,9 @@ type UserRestrictionsFormProps = {
 
 // Grille de tuiles sélectionnables (même langage que le picker d'avatar) —
 // tap pour activer/désactiver, pas d'interrupteur.
-// Libellés : translateRestriction = source unique, partagée avec la page des restrictions du trip.
-const RESTRICTIONS = ["hasHalal", "hasKasher", "hasNoPork", "hasNoAlcohol", "hasVegan"];
+// Clés : `RESTRICTIONS` (lib/userUtils) = source unique, partagée avec les valeurs
+// par défaut de l'écran settings. Libellés : translateRestriction, partagée avec la
+// page des restrictions du trip.
 
 const RestrictionTile = ({ control, name }: { control: any, name: string }) => {
     const { field: { value, onChange } } = useController({ control, name, defaultValue: false });
@@ -41,12 +42,17 @@ const RestrictionTile = ({ control, name }: { control: any, name: string }) => {
                 <View className="w-12 h-12 rounded-full items-center justify-center bg-mist dark:bg-white/10">
                     <RestrictionIcon value={name} size="xs" />
                 </View>
-                <Text
-                    className="text-xs font-bold text-night dark:text-white text-center capitalize"
-                    numberOfLines={2}
-                >
-                    {translateRestriction(name)}
-                </Text>
+                {/* Deux lignes de libellé réservées, remplies ou non : sans cette
+                    hauteur fixe, une restriction au nom long (« sans fruits à coque »)
+                    grandit sa seule rangée et désaligne les trois colonnes. */}
+                <View className="h-9 justify-center">
+                    <Text
+                        className="text-xs font-bold text-night dark:text-white text-center capitalize"
+                        numberOfLines={2}
+                    >
+                        {translateRestriction(name)}
+                    </Text>
+                </View>
                 {active && (
                     <Animated.View
                         entering={ZoomIn}

@@ -42,8 +42,13 @@ export const LEGAL_VERSION = "1";
  * Version de l'encart « restrictions alimentaires » (art. 9 RGPD).
  * Volontairement distincte de `LEGAL_VERSION` : retoucher le texte des repas ne
  * doit pas forcer à redemander l'acceptation des CGU.
+ *
+ * v2 : le catalogue couvre désormais des données de santé (sans gluten, sans
+ * lactose, sans fruits à coque) en plus des convictions religieuses ou
+ * philosophiques. La finalité ne change pas, mais la nature des données
+ * collectées change — l'accord doit donc être redemandé sur ce texte-là.
  */
-export const RESTRICTIONS_CONSENT_VERSION = "1";
+export const RESTRICTIONS_CONSENT_VERSION = "2";
 
 /**
  * Ouvre un document dans le navigateur in-app, pour ne pas éjecter l'utilisateur

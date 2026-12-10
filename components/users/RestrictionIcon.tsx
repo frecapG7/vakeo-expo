@@ -17,6 +17,10 @@ const valueToEmoji: Record<string, string> = {
     "hasNoPork": "🐷",
     "hasVegan": "🌱",
     "hasNoAlcohol": "🍷",
+    "hasVegetarian": "🥗",
+    "hasNoGluten": "🌾",
+    "hasNoLactose": "🥛",
+    "hasNoNuts": "🥜",
 };
 
 export const RestrictionIcon = ({ value, size = "md" }: { value: string, size: ImageSize }) => {

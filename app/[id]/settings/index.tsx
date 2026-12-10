@@ -8,6 +8,7 @@ import { useTrip } from "@/context/TripContext";
 import { useGetTripUser, useUpdateTripUser } from "@/hooks/api/useTrips";
 import { getConsent, getConsentPayload, grantConsent, hasValidConsent, isConsentGranted, revokeConsent } from "@/hooks/storage/useConsent";
 import { openLegal } from "@/lib/legal";
+import { restrictionsToFormValues } from "@/lib/userUtils";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -26,13 +27,7 @@ export default function TripSettings() {
     const updateTripUser = useUpdateTripUser(trip._id, user?._id);
 
     const { control, reset, formState: { isDirty }, handleSubmit } = useForm({
-        defaultValues: {
-            hasHalal: false,
-            hasKasher: false,
-            hasNoPork: false,
-            hasNoAlcohol: false,
-            hasVegan: false
-        }
+        defaultValues: restrictionsToFormValues()
     });
 
     // Consentement art. 9 (partage des restrictions) : lu en synchrone dans
@@ -57,13 +52,7 @@ export default function TripSettings() {
         if (!user)
             return;
 
-        reset({
-            hasHalal: user.restrictions?.includes("hasHalal"),
-            hasKasher: user.restrictions?.includes("hasKasher"),
-            hasNoPork: user.restrictions?.includes("hasNoPork"),
-            hasNoAlcohol: user.restrictions?.includes("hasNoAlcohol"),
-            hasVegan: user.restrictions?.includes("hasVegan"),
-        });
+        reset(restrictionsToFormValues(user.restrictions));
     }, [user, reset])
 
 
@@ -114,13 +103,7 @@ export default function TripSettings() {
                 : undefined
         });
         revokeConsent("restrictions");
-        reset({
-            hasHalal: false,
-            hasKasher: false,
-            hasNoPork: false,
-            hasNoAlcohol: false,
-            hasVegan: false
-        });
+        reset(restrictionsToFormValues());
         Toast.success("Consentement retiré, restrictions effacées");
     };
 
@@ -186,10 +169,12 @@ export default function TripSettings() {
                     {!restrictionsConsent ? (
                         <View className="gap-4">
                             <Text className="text-sm text-night/70 dark:text-white/70">
-                                Ces informations sont des données sensibles au sens du RGPD
-                                (convictions religieuses ou philosophiques). Elles ne sont
-                                collectées qu&apos;avec ton accord, et seront visibles par les
-                                autres membres de ce voyage pour organiser les repas.
+                                Ces informations sont des données sensibles au sens du RGPD :
+                                elles peuvent révéler tes convictions religieuses ou
+                                philosophiques, ou concerner ta santé (allergies, intolérances).
+                                Elles ne sont collectées qu&apos;avec ton accord, et ne seront
+                                visibles que par les membres de ce voyage, pour organiser les
+                                repas.
                             </Text>
 
                             <Pressable
