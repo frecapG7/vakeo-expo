@@ -18,19 +18,20 @@ import '../global.css';
 Sentry.init({
   dsn: 'https://837ddb9d49c31b44a1245d82bbe43a23@o4510143029837824.ingest.de.sentry.io/4510143037046864',
 
+  // Crashs et erreurs uniquement. La session replay est retirée : elle
+  // enregistrait l'écran — noms, conversations, restrictions alimentaires
+  // (données de santé, art. 9) — et les taux 10 % de sessions / 100 % sur
+  // erreur en faisaient une collecte de masse, pas un débogage ponctuel.
+  // L'intégration feedback part aussi : aucun `showFeedbackWidget` dans l'app,
+  // elle ne servait rien. Le module natif replay reste lié par la dépendance,
+  // il est simplement inactif : pas de rebuild requis pour ce changement.
+
   // Adds more context data to events (IP address, cookies, user, etc.)
   // For more information, see docs: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-  sendDefaultPii: true,
+  // Minimisation : l'IP et l'identité de l'utilisateur n'aident pas à lire une
+  // stack trace, elles n'ont pas à sortir de l'app.
+  sendDefaultPii: false,
 
-  // Enable Logs
-  // enableLogs: true,
-
-  replaysSessionSampleRate: 0.1,
-  replaysOnErrorSampleRate: 1,
-  integrations: [Sentry.mobileReplayIntegration(), Sentry.feedbackIntegration()],
-
-  // uncomment the line below to enable Spotlight (https://spotlightjs.com)
-  // spotlight: __DEV__,
   // base this on env
   enabled: !__DEV__,
 });
