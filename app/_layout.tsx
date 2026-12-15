@@ -1,7 +1,6 @@
 import { Wordmark } from "@/components/brand/Wordmark";
 import MaterialIcons from "@react-native-vector-icons/material-icons/static";
 import useColors from "@/hooks/styles/useColors";
-import { useMigrate, hasPendingMigrations } from "@/hooks/api/useMigrate";
 import '@/lib/calendar-config';
 import '@/lib/reanimated-logger';
 import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
@@ -39,58 +38,6 @@ Sentry.init({
 
 const queryClient = new QueryClient({});
 
-// Bootstrap v3 inconditionnel : la boucle /migrate tourne avant le montage
-// de la navigation (voir MigrationGate). No-op sans trips v1 en storage
-// (preflight hasPendingMigrations, zéro réseau). L'ancienne gate
-// EXPO_PUBLIC_V3_ENABLED est retirée : le front est 100 % v3, un build
-// sans migration cassait les voyages existants au lieu de les protéger.
-
-// La boucle ne doit tourner qu'une fois par lancement de l'app, même si le
-// layout est remonté (fast refresh) : le promise vit au niveau module.
-let migrationRun: Promise<void> | null = null;
-
-const MigrationGate = ({ onDone }: { onDone: () => void }) => {
-  const { mutateAsync } = useMigrate();
-
-  useEffect(() => {
-    try {
-      // Dev : les full reloads Metro remontent la gate alors qu'il n'y a plus
-      // rien à migrer — pas de mutation, pas de log, splash levée immédiatement.
-      // Si le log apparaît, c'est qu'il y a du vrai travail (ou des échecs à retenter).
-      if (!hasPendingMigrations()) {
-        onDone();
-        return;
-      }
-      if (!migrationRun) {
-        migrationRun = (async () => {
-          try {
-            const summary = await mutateAsync();
-            console.log(`Migration v3 : ${summary.migrated} migré(s), ${summary.dropped} droppé(s), ${summary.failed} en échec`);
-            if (summary.failed > 0)
-              console.warn(`Migration v3 : ${summary.failed} trip(s) en échec — retentés au prochain lancement`);
-          } catch (err) {
-            // On ne bloque jamais l'app sur le bootstrap : les trips non migrés
-            // sont resumables (clé méta `migration`, cf. hooks/api/useMigrate.ts).
-            console.error("Migration v3 : échec du bootstrap", err);
-          }
-        })();
-      }
-      migrationRun.then(onDone);
-    } catch (err) {
-      // Contrat de la gate : quoi qu'il arrive, l'app démarre (splash levée).
-      // Un preflight qui jette (stockage illisible, shape inattendue…) ne doit
-      // jamais briquer le lancement — la migration sera retentée au boot suivant.
-      console.error("Migration v3 : échec du preflight, démarrage sans migration", err);
-      onDone();
-    }
-  }, []);
-
-  // Rien n'est monté pendant la migration : le splash couvre l'écran, et aucun
-  // écran ne peut lancer de requête sur des ids en cours de réécriture.
-  return null;
-};
-
-
 export default Sentry.wrap(function RootLayout() {
 
   const colors = useColors();
@@ -99,14 +46,10 @@ export default Sentry.wrap(function RootLayout() {
     "Outfit-ExtraBold": require("../assets/fonts/Outfit-ExtraBold.ttf"),
   });
 
-  // Migration v3 : démarrée au premier rendu (MigrationGate), "done" quand elle
-  // est terminée (réussie ou non — jamais de blocage sur le splash).
-  const [migrationDone, setMigrationDone] = useState(false);
-
-  // Splash masquée quand les polices sont prêtes, la migration terminée ET
-  // le plancher de durée écoulé : sans plancher, un démarrage très rapide
-  // (dev, warm start) fait flasher le splash. Un vrai cold start qui dépasse
-  // déjà ce délai n'est jamais retardé.
+  // Splash masquée quand les polices sont prêtes ET le plancher de durée
+  // écoulé : sans plancher, un démarrage très rapide (dev, warm start) fait
+  // flasher le splash. Un vrai cold start qui dépasse déjà ce délai n'est
+  // jamais retardé.
   const [splashMinDurationDone, setSplashMinDurationDone] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setSplashMinDurationDone(true), 700);
@@ -114,9 +57,9 @@ export default Sentry.wrap(function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if ((fontsLoaded || fontError) && migrationDone && splashMinDurationDone)
+    if ((fontsLoaded || fontError) && splashMinDurationDone)
       SplashScreen.hide();
-  }, [fontsLoaded, fontError, migrationDone, splashMinDurationDone]);
+  }, [fontsLoaded, fontError, splashMinDurationDone]);
 
 
   return (
@@ -129,15 +72,9 @@ export default Sentry.wrap(function RootLayout() {
         }}>
           <SafeAreaProvider>
             <MenuProvider>
-              {/* Migration technique avant tout montage (aucun écran ne doit
-                  lancer de requête pendant la réécriture des ids). L'acceptation
-                  des CGU/PC n'est plus une porte ici : elle est portée par les
-                  flows qui créent un siège (cf. components/consent/ConsentNotice). */}
-              {migrationDone ? (
-                <RootNav />
-              ) : (
-                <MigrationGate onDone={() => setMigrationDone(true)} />
-              )}
+              {/* Pas de porte CGU/PC au démarrage : l'acceptation est portée par
+                  les flows qui créent un siège (cf. components/consent/ConsentNotice). */}
+              <RootNav />
 
               {/* Icônes custom : toastify-react-native rend ses icônes par défaut via
                   l'ancien react-native-vector-icons (fonts non embarquées en Expo ->
