@@ -5,10 +5,11 @@ import { useTrip } from "@/context/TripContext";
 import { useReportMessage } from "@/hooks/api/useMessages";
 import { REPORT_REASONS, useReportContent } from "@/hooks/api/useReports";
 import useColors from "@/hooks/styles/useColors";
+import { useKeyboardOffset } from "@/hooks/styles/useKeyboardOffset";
 import { ReportReason, ReportSubjectType } from "@/types/responses";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
 import { Toast } from "toastify-react-native";
@@ -23,14 +24,6 @@ const REASON_LABELS: Record<ReportReason, string> = {
 
 /** Limite du serveur (`contentReportService`) : coupee ici pour ne pas sortir en 422. */
 const COMMENT_MAX_LENGTH = 500;
-
-/**
- * Decalage du header natif, meme valeur que `app/new/setup-users.tsx` (seul ecran
- * de l'app dont le clavier est valide sur device). `KeyboardAvoidingView` mesure sa
- * frame par rapport a son parent, pas a l'ecran : sans ce decalage il se croit plus
- * haut qu'il n'est et sous-estime l'espace a reserver.
- */
-const KEYBOARD_OFFSET = 64;
 
 // Tuile de motif : choix unique, donc role bouton + etat selected (convention du projet).
 const ReasonTile = ({ reason, active, disabled, onSelect }: {
@@ -73,9 +66,10 @@ const ReasonTile = ({ reason, active, disabled, onSelect }: {
  * la safe area et le header a sa charge.
  *
  * Clavier : `behavior="padding"` (jamais `"height"`, qui decale un enfant au lieu
- * de reduire la zone et casse sur Android) + `keyboardVerticalOffset`, exactement
- * la configuration de `app/new/setup-users.tsx`. Le bouton vit dans le contenu
- * defilant, donc il reste atteignable meme si le decalage est imparfait.
+ * de reduire la zone et casse sur Android) + `keyboardVerticalOffset` mesure par
+ * `useKeyboardOffset` (`hooks/styles/`), comme `app/new/setup-users.tsx`. Le
+ * bouton vit dans le contenu defilant, donc il reste atteignable meme si le
+ * decalage est imparfait.
  *
  * Cible passee en params par les ecrans appelants :
  * `/(id)/report?subjectType=message&subjectId=<id>&preview=<texte>[&eventId=<id>]`
@@ -94,6 +88,9 @@ export default function ReportSubject() {
     const { trip, me } = useTrip();
     const router = useRouter();
     const { inputPlaceHolder } = useColors();
+    // Conteneur mesuré : sa position absolue est le décalage à donner au clavier.
+    const containerRef = useRef<ComponentRef<typeof View>>(null);
+    const keyboard = useKeyboardOffset(containerRef);
 
     // Deux mutations, une seule surface de formulaire : `useReportMessage` ajoute
     // la mise a jour de `reportedByMe` dans le cache du chat.
@@ -135,75 +132,79 @@ export default function ReportSubject() {
 
     return (
         <Screen className="flex-1 bg-mist dark:bg-ink">
-            <KeyboardAvoidingView
-                behavior="padding"
-                keyboardVerticalOffset={KEYBOARD_OFFSET}
+            <View ref={containerRef}
+                onLayout={keyboard.onLayout}
                 className="flex-1">
-                <ScrollView
-                    className="flex-1"
-                    contentContainerClassName="gap-5 p-5"
-                    keyboardShouldPersistTaps="handled">
+                <KeyboardAvoidingView
+                    behavior="padding"
+                    keyboardVerticalOffset={keyboard.offset}
+                    className="flex-1">
+                    <ScrollView
+                        className="flex-1"
+                        contentContainerStyle={{ gap: 20, padding: 20 }}
+                        keyboardShouldPersistTaps="handled">
 
-                    <View className="rounded-2xl border border-mist dark:border-white/10 bg-white dark:bg-night p-4">
-                        <Text className="text-xs font-semibold text-night/50 dark:text-white/50 mb-1">
-                            Contenu concerné
-                        </Text>
-                        <Text
-                            className="text-sm text-night/80 dark:text-white/80"
-                            numberOfLines={4}>
-                            {preview}
-                        </Text>
-                    </View>
-
-                    <View className="gap-2">
-                        <Text className="text-sm font-semibold text-night dark:text-white">Motif</Text>
-                        {REPORT_REASONS.map((value) => (
-                            <ReasonTile
-                                key={value}
-                                reason={value}
-                                active={reason === value}
-                                disabled={isPending}
-                                onSelect={handleSelectReason}
-                            />
-                        ))}
-                    </View>
-
-                    <View className="gap-2">
-                        <View className="flex-row items-center justify-between">
-                            <Text className="text-sm font-semibold text-night dark:text-white">
-                                Précisions
+                        <View className="rounded-2xl border border-mist dark:border-white/10 bg-white dark:bg-night p-4">
+                            <Text className="text-xs font-semibold text-night/50 dark:text-white/50 mb-1">
+                                Contenu concerné
                             </Text>
-                            <Text className="text-xs text-night/40 dark:text-white/40">
-                                {comment.length}/{COMMENT_MAX_LENGTH}
+                            <Text
+                                className="text-sm text-night/80 dark:text-white/80"
+                                numberOfLines={4}>
+                                {preview}
                             </Text>
                         </View>
-                        <TextInput
-                            value={comment}
-                            onChangeText={setComment}
-                            className="bg-white dark:bg-night border border-mist dark:border-white/10 focus:border-amber-deep rounded-2xl p-3 h-28 text-night dark:text-white"
-                            placeholder="Optionnel"
-                            placeholderTextColor={inputPlaceHolder}
-                            maxLength={COMMENT_MAX_LENGTH}
-                            multiline
-                            textAlignVertical="top"
-                            editable={!isPending}
+
+                        <View className="gap-2">
+                            <Text className="text-sm font-semibold text-night dark:text-white">Motif</Text>
+                            {REPORT_REASONS.map((value) => (
+                                <ReasonTile
+                                    key={value}
+                                    reason={value}
+                                    active={reason === value}
+                                    disabled={isPending}
+                                    onSelect={handleSelectReason}
+                                />
+                            ))}
+                        </View>
+
+                        <View className="gap-2">
+                            <View className="flex-row items-center justify-between">
+                                <Text className="text-sm font-semibold text-night dark:text-white">
+                                    Précisions
+                                </Text>
+                                <Text className="text-xs text-night/40 dark:text-white/40">
+                                    {comment.length}/{COMMENT_MAX_LENGTH}
+                                </Text>
+                            </View>
+                            <TextInput
+                                value={comment}
+                                onChangeText={setComment}
+                                className="bg-white dark:bg-night border border-mist dark:border-white/10 focus:border-amber-deep rounded-2xl p-3 h-28 text-night dark:text-white"
+                                placeholder="Optionnel"
+                                placeholderTextColor={inputPlaceHolder}
+                                maxLength={COMMENT_MAX_LENGTH}
+                                multiline
+                                textAlignVertical="top"
+                                editable={!isPending}
+                            />
+                        </View>
+
+                        <Text className="text-xs text-night/50 dark:text-white/50">
+                            {"L'auteur ne sera pas notifié et ne saura pas qui l'a signalé."}
+                        </Text>
+
+                        <Button
+                            variant="contained"
+                            title="Envoyer le signalement"
+                            // Le motif est obligatoire cote serveur : pas de bouton actif sans choix.
+                            disabled={!reason || !subjectId}
+                            isLoading={isPending}
+                            onPress={handleSubmit}
                         />
-                    </View>
-
-                    <Text className="text-xs text-night/50 dark:text-white/50">
-                        {"L'auteur ne sera pas notifié et ne saura pas qui l'a signalé."}
-                    </Text>
-
-                    <Button
-                        variant="contained"
-                        title="Envoyer le signalement"
-                        // Le motif est obligatoire cote serveur : pas de bouton actif sans choix.
-                        disabled={!reason || !subjectId}
-                        isLoading={isPending}
-                        onPress={handleSubmit}
-                    />
-                </ScrollView>
-            </KeyboardAvoidingView>
+                    </ScrollView>
+                </KeyboardAvoidingView>
+            </View>
         </Screen>
     );
 }

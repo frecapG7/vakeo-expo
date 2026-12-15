@@ -1,6 +1,5 @@
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
-import { HeaderTitle } from "@/components/ui/HeaderTitle";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import { useGlassHeaderOptions } from "@/hooks/styles/useGlassHeaderOptions";
 import { Stack, useRouter } from "expo-router";
@@ -40,6 +39,13 @@ export default function NewTripLayout() {
             <Stack screenOptions={{
                 headerShown: true,
                 ...glass,
+                // Titre natif sur une seule ligne, commun aux deux étapes. Il était porté
+                // par un headerTitle custom de deux lignes (titre + sous-titre d'étape) :
+                // react-native-screens le pose en navitem.titleView, une vue dont la hauteur
+                // vient du layout React alors que la barre a une hauteur fixe — les deux
+                // lignes débordaient donc sur le corps sur iOS. Le sous-titre d'étape est
+                // descendu dans le corps de chaque écran, l'avancement reste sur le Chip.
+                title: "Nouvelle escapade",
                 headerTitleAlign: "center",
                 // La croix quitte le formulaire depuis n'importe quelle étape :
                 // back() depuis l'étape 2 ne dépilerait que le push interne et
@@ -59,7 +65,6 @@ export default function NewTripLayout() {
                                 <Chip text="1 sur 2" size="small" onPress={exitFromFirstStep} />
                             </Button>
                         ),
-                        headerTitle: () => <HeaderTitle title="Nouvelle escapade" subtitle="Informations générales"/>,
                     }}
                 />
                 <Stack.Screen name="setup-users"
@@ -74,7 +79,6 @@ export default function NewTripLayout() {
                                 })} />
                             </Button>
                         ),
-                        headerTitle: () => <HeaderTitle title="Nouvelle escapade" subtitle="Ajouter des invités"/>,
                     }} />
             </Stack>
         </FormProvider>

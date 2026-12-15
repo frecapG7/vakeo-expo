@@ -8,12 +8,13 @@ import { JoinTripResponse, SeatCandidate, useJoinTrip, useResolveToken } from "@
 import { useGetTripUser } from "@/hooks/api/useTrips";
 import { grantConsent, getConsentPayload, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip, useGetStorageTrip } from "@/hooks/storage/useStorageTrips";
+import { useKeyboardOffset } from "@/hooks/styles/useKeyboardOffset";
 import type { ConsentPayload } from "@/lib/consent";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useState, useRef, type ComponentRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, Text, View } from "react-native";
 import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 
 /**
@@ -32,6 +33,9 @@ export default function TokenRedirectionPage() {
 
     const { token } = useLocalSearchParams<{ token: string }>();
     const router = useRouter();
+    // Conteneur mesuré : sa position absolue est le décalage à donner au clavier.
+    const containerRef = useRef<ComponentRef<typeof View>>(null);
+    const keyboard = useKeyboardOffset(containerRef);
 
     const { data: resolved, isError } = useResolveToken(token);
     const encodedId = resolved?.encodedId ?? "";
@@ -210,160 +214,165 @@ export default function TokenRedirectionPage() {
 
     return (
         <Screen edges={["top", "left", "right", "bottom"]} className="flex-1 bg-mist dark:bg-ink">
-            <KeyboardAvoidingView
-                behavior={Platform.OS === "ios" ? "padding" : "height"}
-                className="flex-1"
-            >
-                <Animated.ScrollView
-                    contentContainerClassName="px-4 py-6 pb-8"
-                    keyboardShouldPersistTaps="handled"
+            <View ref={containerRef}
+                onLayout={keyboard.onLayout}
+                className="flex-1">
+                <KeyboardAvoidingView
+                    behavior="padding"
+                    keyboardVerticalOffset={keyboard.offset}
+                    className="flex-1"
                 >
-                    {/* En-tête */}
-                    <Text className="text-2xl font-bold text-night dark:text-white text-center">
-                        {trip.name}
-                    </Text>
-                    <Text className="text-sm text-night/50 dark:text-white/50 text-center mt-1">
-                        {trip.isPrivate
-                            ? "Choisis ta place parmi celles préparées par l'organisateur"
-                            : "Choisis ta place ou crée ton profil"}
-                    </Text>
-
-                    {/* Héros : la sélection en cours, façon character select */}
-                    {selected && (
-                        <View className="items-center gap-2 pt-8 pb-6">
-                            <Animated.View
-                                key={selected === "new" ? "new" : selected._id}
-                                entering={ZoomIn.duration(250)}
-                                className="rounded-full p-1.5 border-2 border-amber-deep bg-white dark:bg-night"
-                            >
-                                <Avatar
-                                    name={selected === "new" ? String(nameValue ?? "") : selected.name}
-                                    src={selected === "new" ? undefined : selected.avatar}
-                                    alt={(selected === "new" ? String(nameValue ?? "") : selected.name)?.charAt(0) || "?"}
-                                    size2="xl"
-                                />
-                            </Animated.View>
-                            <Text className="text-lg font-bold text-night dark:text-white">
-                                {selected === "new"
-                                    ? (String(nameValue ?? "").trim() || "Nouveau profil")
-                                    : selected.name}
-                            </Text>
-                            <Text className="text-sm text-night/50 dark:text-white/50">
-                                {selected !== "new" && isCurrentSeat(selected)
-                                    ? "Ton siège actuel"
-                                    : selected === "new"
-                                        ? "Ton nouveau profil"
-                                        : "Prêt à rejoindre"}
-                            </Text>
-                        </View>
-                    )}
-
-                    {/* Tuiles sièges (pattern character select) */}
-                    <View className="flex-row flex-wrap gap-3">
-                        {seats.map((seat, index) => {
-                            const isSelected = selected !== "new" && selected?._id === seat._id;
-                            const current = isCurrentSeat(seat);
-                            return (
+                    <Animated.ScrollView
+                        contentContainerClassName="px-4 py-6 pb-8"
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {/* En-tête */}
+                        <Text className="text-2xl font-bold text-night dark:text-white text-center">
+                            {trip.name}
+                        </Text>
+                        <Text className="text-sm text-night/50 dark:text-white/50 text-center mt-1">
+                            {trip.isPrivate
+                                ? "Choisis ta place parmi celles préparées par l'organisateur"
+                                : "Choisis ta place ou crée ton profil"}
+                        </Text>
+    
+                        {/* Héros : la sélection en cours, façon character select */}
+                        {selected && (
+                            <View className="items-center gap-2 pt-8 pb-6">
                                 <Animated.View
-                                    key={seat._id}
-                                    entering={FadeIn.delay(index * 40)}
+                                    key={selected === "new" ? "new" : selected._id}
+                                    entering={ZoomIn.duration(250)}
+                                    className="rounded-full p-1.5 border-2 border-amber-deep bg-white dark:bg-night"
+                                >
+                                    <Avatar
+                                        name={selected === "new" ? String(nameValue ?? "") : selected.name}
+                                        src={selected === "new" ? undefined : selected.avatar}
+                                        alt={(selected === "new" ? String(nameValue ?? "") : selected.name)?.charAt(0) || "?"}
+                                        size2="xl"
+                                    />
+                                </Animated.View>
+                                <Text className="text-lg font-bold text-night dark:text-white">
+                                    {selected === "new"
+                                        ? (String(nameValue ?? "").trim() || "Nouveau profil")
+                                        : selected.name}
+                                </Text>
+                                <Text className="text-sm text-night/50 dark:text-white/50">
+                                    {selected !== "new" && isCurrentSeat(selected)
+                                        ? "Ton siège actuel"
+                                        : selected === "new"
+                                            ? "Ton nouveau profil"
+                                            : "Prêt à rejoindre"}
+                                </Text>
+                            </View>
+                        )}
+    
+                        {/* Tuiles sièges (pattern character select) */}
+                        <View className="flex-row flex-wrap gap-3">
+                            {seats.map((seat, index) => {
+                                const isSelected = selected !== "new" && selected?._id === seat._id;
+                                const current = isCurrentSeat(seat);
+                                return (
+                                    <Animated.View
+                                        key={seat._id}
+                                        entering={FadeIn.delay(index * 40)}
+                                        className="w-[31%]"
+                                    >
+                                        <Pressable
+                                            accessibilityRole="button"
+                                            accessibilityLabel={current
+                                                ? `${seat.name}, ton siège actuel`
+                                                : `Rejoindre en tant que ${seat.name}`}
+                                            accessibilityHint="Sélectionne ce siège"
+                                            accessibilityState={{ selected: isSelected }}
+                                            onPress={() => {
+                                                Haptics.selectionAsync();
+                                                setPicked(seat);
+                                            }}
+                                            className="active:opacity-80"
+                                        >
+                                            <View className={`relative rounded-2xl p-2 items-center border ${isSelected
+                                                ? "border-amber-deep bg-amber/10 dark:bg-amber/15"
+                                                : "border-mist dark:border-white/10 bg-white dark:bg-night"
+                                                }`}>
+                                                <Avatar src={seat.avatar} alt={seat.name.charAt(0)} name={seat.name} size2="lg" />
+                                                {renderBadge(isSelected)}
+                                            </View>
+                                            <Text
+                                                className="text-xs text-center mt-1.5 text-night/60 dark:text-white/60"
+                                                numberOfLines={1}
+                                            >
+                                                {current ? "Moi" : seat.name}
+                                            </Text>
+                                        </Pressable>
+                                    </Animated.View>
+                                );
+                            })}
+    
+                            {/* Public : tuile « nouveau profil » — crée un seat au nom donné */}
+                            {!trip.isPrivate && (
+                                <Animated.View
+                                    entering={FadeIn.delay(seats.length * 40)}
                                     className="w-[31%]"
                                 >
                                     <Pressable
                                         accessibilityRole="button"
-                                        accessibilityLabel={current
-                                            ? `${seat.name}, ton siège actuel`
-                                            : `Rejoindre en tant que ${seat.name}`}
-                                        accessibilityHint="Sélectionne ce siège"
-                                        accessibilityState={{ selected: isSelected }}
+                                        accessibilityLabel="Créer un nouveau profil"
+                                        accessibilityHint="Rejoindre avec ton propre nom"
+                                        accessibilityState={{ selected: selected === "new" }}
                                         onPress={() => {
                                             Haptics.selectionAsync();
-                                            setPicked(seat);
+                                            setPicked("new");
                                         }}
                                         className="active:opacity-80"
                                     >
-                                        <View className={`relative rounded-2xl p-2 items-center border ${isSelected
+                                        <View className={`relative rounded-2xl p-2 items-center border ${selected === "new"
                                             ? "border-amber-deep bg-amber/10 dark:bg-amber/15"
                                             : "border-mist dark:border-white/10 bg-white dark:bg-night"
                                             }`}>
-                                            <Avatar src={seat.avatar} alt={seat.name.charAt(0)} name={seat.name} size2="lg" />
-                                            {renderBadge(isSelected)}
+                                            <View className="w-16 h-16 rounded-full bg-amber/15 items-center justify-center">
+                                                <IconSymbol name="plus" size={28} color="#EE8B33" />
+                                            </View>
+                                            {renderBadge(selected === "new")}
                                         </View>
                                         <Text
                                             className="text-xs text-center mt-1.5 text-night/60 dark:text-white/60"
                                             numberOfLines={1}
                                         >
-                                            {current ? "Moi" : seat.name}
+                                            Nouveau
                                         </Text>
                                     </Pressable>
                                 </Animated.View>
-                            );
-                        })}
-
-                        {/* Public : tuile « nouveau profil » — crée un seat au nom donné */}
-                        {!trip.isPrivate && (
-                            <Animated.View
-                                entering={FadeIn.delay(seats.length * 40)}
-                                className="w-[31%]"
-                            >
-                                <Pressable
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Créer un nouveau profil"
-                                    accessibilityHint="Rejoindre avec ton propre nom"
-                                    accessibilityState={{ selected: selected === "new" }}
-                                    onPress={() => {
-                                        Haptics.selectionAsync();
-                                        setPicked("new");
-                                    }}
-                                    className="active:opacity-80"
-                                >
-                                    <View className={`relative rounded-2xl p-2 items-center border ${selected === "new"
-                                        ? "border-amber-deep bg-amber/10 dark:bg-amber/15"
-                                        : "border-mist dark:border-white/10 bg-white dark:bg-night"
-                                        }`}>
-                                        <View className="w-16 h-16 rounded-full bg-amber/15 items-center justify-center">
-                                            <IconSymbol name="plus" size={28} color="#EE8B33" />
-                                        </View>
-                                        {renderBadge(selected === "new")}
-                                    </View>
-                                    <Text
-                                        className="text-xs text-center mt-1.5 text-night/60 dark:text-white/60"
-                                        numberOfLines={1}
-                                    >
-                                        Nouveau
-                                    </Text>
-                                </Pressable>
-                            </Animated.View>
-                        )}
-                    </View>
-
-                    {/* Nom du nouveau profil — visible seulement si la tuile est élue */}
-                    {selected === "new" && (
-                        <View className="mt-6">
-                            <FormText
-                                control={control}
-                                name="name"
-                                placeholder="Ton prénom"
-                                rules={{ required: true }}
-                            />
+                            )}
                         </View>
-                    )}
-                </Animated.ScrollView>
-
-                {/* Barre de confirmation fixe — désactivée sans choix ni nom */}
-                <View className="p-4 border-t border-mist dark:border-white/10 bg-white dark:bg-night">
-                    <Button
-                        variant="contained"
-                        title={confirmTitle}
-                        isLoading={joinTrip.isPending}
-                        onPress={onConfirm}
-                        disabled={!selected || (selected === "new" && !String(nameValue ?? "").trim())}
-                    />
-                    <View className="mt-3">
-                        <ConsentNotice />
+    
+                        {/* Nom du nouveau profil — visible seulement si la tuile est élue */}
+                        {selected === "new" && (
+                            <View className="mt-6">
+                                <FormText
+                                    control={control}
+                                    name="name"
+                                    placeholder="Ton prénom"
+                                    rules={{ required: true }}
+                                />
+                            </View>
+                        )}
+                    </Animated.ScrollView>
+    
+                    {/* Barre de confirmation fixe — désactivée sans choix ni nom */}
+                    <View className="p-4 border-t border-mist dark:border-white/10 bg-white dark:bg-night">
+                        <Button
+                            variant="contained"
+                            title={confirmTitle}
+                            isLoading={joinTrip.isPending}
+                            onPress={onConfirm}
+                            disabled={!selected || (selected === "new" && !String(nameValue ?? "").trim())}
+                        />
+                        <View className="mt-3">
+                            <ConsentNotice />
+                        </View>
                     </View>
-                </View>
-            </KeyboardAvoidingView>
+                </KeyboardAvoidingView>
+            </View>
         </Screen>
     );
 }
