@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 
 export interface StorageTrip {
-    /** encodedId v3 (opaque, fourni par l'API — jamais construit côté front). Raw ObjectId avant migration (Phase 2). */
+    /** encodedId v3 (opaque, fourni par l'API — jamais construit côté front). */
     _id: string,
     /** Raw ObjectId du TripUser local (le seat réclamé). Optionnel : l'anonymat devient un état explicite en v3. Requis pour les URLs settings (GET /trips/:tripId/users/:tripUserId, décision Q2). */
     user?: string,
@@ -17,9 +17,9 @@ export interface StorageTrip {
 /**
  * Prédicat de forme d'un enregistrement `trips.*` : objet non-null avec `_id` string.
  * Filtre les valeurs JSON parsables mais sémantiquement invalides (null, nombre,
- * chaîne) — sinon `trip._id` fait crasher tous les consommateurs (preflight
- * migration, boucle migrate, home). Un enregistrement invalide est ignoré
- * (warn), jamais supprimé du stockage : il devient inerte, sans perte de donnée.
+ * chaîne) — sinon `trip._id` fait crasher tous les consommateurs (home, layout
+ * `[id]`). Un enregistrement invalide est ignoré (warn), jamais supprimé du
+ * stockage : il devient inerte, sans perte de donnée.
  */
 const isStorageTrip = (value: unknown): value is StorageTrip =>
     !!value && typeof value === "object" && typeof (value as { _id?: unknown })._id === "string";

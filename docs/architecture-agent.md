@@ -85,7 +85,7 @@ Layout / safe area : `GestureHandlerRootView` monté **une fois** dans `app/_lay
 
 | Préfixe | Utilisé par |
 |---|---|
-| `/v3/...` via `v3Path` (2026-10-06) | useTrips (getTrip/updateTrip/getTripUser/updateTripUser/getDashboard/batch), useEvents (tout), useMessages (tout), useGoods (tout), **usePolls (tout)**, **useTripStop (tout)**, useMigrate |
+| `/v3/...` via `v3Path` (2026-10-06) | useTrips (getTrip/updateTrip/getTripUser/updateTripUser/getDashboard/batch), useEvents (tout), useMessages (tout), useGoods (tout), **usePolls (tout)**, **useTripStop (tout)** |
 | `/token/...` (v1) | useTokens (token/v2) + useVerifyToken — Phase 5 (par design, derniers restants) |
 
 ⚠ v3 restant : préfixe posé **par appel** (décision Q1, baseURL inchangée pendant la migration) ; URL **et** header migrent ensemble endpoint par endpoint. Switch de baseURL en Phase 7 seulement.
@@ -93,7 +93,7 @@ Layout / safe area : `GestureHandlerRootView` monté **une fois** dans `app/_lay
 ### Auth (⚠ v3 : `x-user-id` → `x-user-token`)
 
 - Identification v3 par **token de seat** (`x-user-token`, par trip+user), injecté par l'interceptor — plus aucun header posé à la main dans les hooks migrés.
-- Restes d'`x-user-id` : `useLinks.ts` (à migrer), `useMigrate.ts` (voulu — le migrate envoie l'ancien credential pour convertir).
+- Restes d'`x-user-id` : plus aucun — `useLinks.ts` est passé sous v3 le 06/10, `useMigrate.ts` (dernier porteur, volontaire) est supprimé le 2026-12-15 avec le code de migration (#142).
 - Lectures publiques : token optionnel ; mutations : obligatoire (401 sinon) ; lectures privées → 403 sans token (anonymat explicite, écrans d'état à faire).
 
 ### Endpoints par hook (état 2026-10-06)
@@ -105,7 +105,6 @@ Layout / safe area : `GestureHandlerRootView` monté **une fois** dans `app/_lay
 - `usePolls.ts` : GET/POST /v3/trips/:id/polls ; GET/PUT /v3/trips/:id/polls/:id ; PATCH /vote ; DELETE /vote/:optionId — tout /v3, invalidation `["trips", id, "polls"]`
 - `useTripStop.ts` : GET/POST /v3/trips/:id/stops ; PUT/DELETE /v3/trips/:id/stops/:id — tout /v3, cache direct `["trips", id, "stops"]`
 - `useTripStop` consommateurs : `location.tsx` seul (timeline + éditeur unique)
-- `useMigrate.ts` : POST /v3/migrate (x-user-id, conversion)
 - `useTokens.js` : POST /token/verify ; GET /token/v2/:token — **Phase 5**
 - `useLinks.ts` : GET/POST/DELETE /v3/trips/:id/links — tout /v3 (2026-10-06, Phase 3 close)
 
