@@ -4,14 +4,16 @@
  * Décision Q1 (docs/plan-migration-v3.md) : le préfixe `/v3` a d'abord été posé
  * **par appel**, la baseURL restant celle de v1 le temps que les deux cohabitent.
  * Phase 7 faite le 2026-12-10, à la bascule d'infra : le préfixe vit désormais
- * dans `EXPO_PUBLIC_API_URL` (`https://allinapp.fr/api/v3`) et `V3_PREFIX` ne
- * porte plus rien. `v3Path` reste le point unique où les chemins d'endpoint sont
- * déclarés — c'est ce qui permet de rebasculer sans toucher 51 appels si le
- * préfixe devait revenir côté code.
+ * dans `EXPO_PUBLIC_API_URL` et `V3_PREFIX` ne porte plus rien. Phase 8 (2026-12-15) :
+ * l'API a quitté le préfixe `/api` de l'apex pour `https://api.allinapp.fr/v3` — l'apex
+ * repasse à la vitrine et portera le deep linking. `v3Path` reste le point unique où
+ * les chemins d'endpoint sont déclarés — c'est ce qui permet de rebasculer sans
+ * toucher 51 appels si le préfixe devait revenir côté code.
  *
  * Conséquence à ne pas perdre : une baseURL sans `/v3` envoie toutes les
- * requêtes sur `/api/trips/…` et le back répond 404. Le préfixe n'est plus
- * vérifiable dans le code, seulement dans la variable EAS de l'environnement.
+ * requêtes sur `/trips/…` (ou `/api/trips/…` selon l'environnement) et le back
+ * répond 404. Le préfixe n'est plus vérifiable dans le code, seulement dans la
+ * variable EAS de l'environnement.
  *
  * Les encoded IDs (trips) viennent toujours de l'API — jamais construits ici.
  * Les sub-resources (stops, polls, goods, links, messages, events) gardent
