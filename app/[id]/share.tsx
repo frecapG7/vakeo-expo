@@ -3,11 +3,11 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useTrip } from "@/context/TripContext";
 import { useShareTrip } from "@/hooks/api/useTrips";
+import { buildShareLink } from "@/lib/share-links";
 import { FontAwesome5 } from "@react-native-vector-icons/fontawesome5/static";
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
-import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { Share, Text, View } from "react-native";
 import QRCode from 'react-native-qrcode-svg';
 import Animated from "react-native-reanimated";
 import { Toast } from "toastify-react-native";
@@ -17,15 +17,25 @@ export default function ShareTripPage() {
     const { trip } = useTrip();
     const { data: share } = useShareTrip(trip._id);
 
-    const link = useMemo(() => {
-        if (!share?.value) return "";
-        return `vakeoexpo://token/${encodeURIComponent(share.value)}`;
-    }, [share?.value]);
+    // Lien universel https : linkifiable par les messageries, et sans app
+    // installée il tombe sur la page de repli qui propose les stores. Le scheme
+    // custom n'est plus distribué — c'est ce qui rendait le QR mort en prod
+    // (le littéral `vakeoexpo://` n'existe pas dans la build prod).
+    const link = share?.value ? buildShareLink(share.value) : "";
 
     const handleCopy = async () => {
-        const shareLink = link;
-        await Clipboard.setStringAsync(shareLink);
+        await Clipboard.setStringAsync(link);
         Toast.info("Lien copié dans le presse-papier");
+    };
+
+    // Share sheet natif : Messenger ignore `m.me/?link=…` (aucun partage émis),
+    // et le sheet couvre Messenger, SMS, mail et le reste sans un bouton par app.
+    const handleShare = async () => {
+        try {
+            await Share.share({ message: link, url: link });
+        } catch (err) {
+            console.warn("Partage : échec", err);
+        }
     };
 
     // Boutons de partage : cartes All In, la couleur de marque ne vit que sur l'icône.
@@ -72,17 +82,12 @@ export default function ShareTripPage() {
                     </Button>
                     <Button
                         disabled={!link}
-                        onPress={() => Linking.openURL(`https://m.me/?link=${encodeURIComponent(link)}`)}
+                        onPress={handleShare}
                         className={shareRowClass}
                     >
                         <View className="flex-row items-center gap-3">
-                            <FontAwesome5
-                                name="facebook-messenger"
-                                size={22}
-                                color="#0084FF"
-                                iconStyle="brand"
-                            />
-                            <Text className="text-night dark:text-white font-medium">Partager sur Messenger</Text>
+                            <IconSymbol name="square.and.arrow.up" size={22} color="#EE8B33" />
+                            <Text className="text-night dark:text-white font-medium">Partager via…</Text>
                         </View>
                         <IconSymbol name="chevron.right" size={18} color="#9CA3AF" />
                     </Button>

@@ -1,6 +1,15 @@
 const IS_PRODUCTION = process.env.APP_ENVIRONMENT === 'production';
 const packageJson = require('./package.json');
 
+// Hôte des liens de partage (deep linking https) : `https://<hote>/token/<jwt>`.
+// Il porte aussi `/.well-known/apple-app-site-association` et
+// `/.well-known/assetlinks.json` — les trois doivent rester sur le meme hote,
+// sous-domaine compris, sinon la verification OS echoue en silence.
+// Dev et prod partagent l'hote : l'assetlinks.json porte les deux packages
+// (`com.frecapg7.olyne` + `com.frecapg7.vakeoexpo`), ce qui permet de tester
+// sur le dev client. Lire cote app via `extra.linkUrl` (cf. lib/share-links.ts).
+const LINK_HOST = 'allinapp.fr';
+
 
 const { withGradleProperties } = require('@expo/config-plugins');
 
@@ -56,6 +65,11 @@ export default {
     ios: {
       supportsTablet: true,
       bundleIdentifier: IS_PRODUCTION ? 'com.frecapg7.olyne' : 'com.frecapg7.vakeoexpo',
+      // Universal Links : entitlement natif, donc prebuild + rebuild du dev client.
+      // Pas de `?mode=developer` : il exige le mode developpeur sur l'appareil et
+      // ne sert qu'a ignorer le cache AASA d'iOS — a poser au cas par cas si une
+      // iteration sur le fichier well-known doit se tester sans reinstaller.
+      associatedDomains: [`applinks:${LINK_HOST}`],
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
       },
@@ -71,7 +85,19 @@ export default {
         foregroundImage: './assets/images/adaptive-icon.png',
         backgroundColor: '#16265C',
       },
-      package: IS_PRODUCTION ? 'com.frecapg7.olyne' : 'com.frecapg7.vakeoexpo'
+      package: IS_PRODUCTION ? 'com.frecapg7.olyne' : 'com.frecapg7.vakeoexpo',
+      // App Links : sans cet intent filter, `assetlinks.json` n'est jamais
+      // consulte et le lien s'ouvre dans le navigateur a chaque fois. L'hote et
+      // le prefixe doivent correspondre au lien distribue (share.tsx) ; le
+      // package emetteur, lui, doit figurer dans le well-known.
+      intentFilters: [
+        {
+          action: 'VIEW',
+          autoVerify: true,
+          data: [{ scheme: 'https', host: LINK_HOST, pathPrefix: '/token/' }],
+          category: ['BROWSABLE', 'DEFAULT'],
+        },
+      ],
     },
     web: {
       bundler: 'metro',
@@ -142,6 +168,10 @@ export default {
       // l'exécution par `lib/legal.ts` via expo-constants : APP_ENVIRONMENT
       // n'existe qu'ici, au build, pas dans le bundle.
       legalUrl: IS_PRODUCTION ? 'https://allinapp.fr' : 'https://frecap-integ.ovh/allin',
+      // Base des liens de partage (QR + presse-papier). Lue a l'execution par
+      // `lib/share-links.ts` via expo-constants. Dev et prod partagent l'hote
+      // (cf. LINK_HOST) : le JWT est verifie par l'API, pas par le domaine.
+      linkUrl: `https://${LINK_HOST}`,
       eas: {
         projectId: 'efe585ed-3046-49de-b34c-795cba4467fe',
       },

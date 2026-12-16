@@ -77,7 +77,7 @@ export const FormLink = ({
         const text = (await Clipboard.getStringAsync()).trim();
 
         // Lien exact : http(s), ou scheme custom validé par le pattern du caller
-        // (ex. deep-link vakeoexpo://token/... du join, jamais matché par isValidHttpUrl).
+        // (ex. les deep-links `olyne://token/…` d'avant le 2026-12-16, jamais matchés par isValidHttpUrl).
         if (isValidHttpUrl(text) || pattern.test(text)) {
             onChange(text);
             await onPaste?.(text);
