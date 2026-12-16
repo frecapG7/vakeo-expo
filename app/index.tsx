@@ -106,17 +106,28 @@ export default function HomePage() {
 
   const colors = useColors();
 
+  // Le bouton du header double les CTA de l'état vide (TripsEmptyState : créer /
+  // rejoindre) : il n'apparaît que si le stockage porte au moins un voyage, ou en
+  // erreur — cet état n'expose que « Réessayer », le header y est le seul chemin
+  // de création. La condition porte sur `entries` (le stockage) et non sur `trips`
+  // (la réponse du batch) : un utilisateur qui a des voyages doit garder son bouton
+  // dès que le stockage est lu (synchrone, avant tout réseau), sans attendre le
+  // POST /trips/batch.
+  const showHeaderAction = entries.length > 0 || isError;
+
   useEffect(() => {
     navigation.setOptions({
-      headerRight: () =>
-        <Button
-          className="flex flex-row items-center gap-2"
-          onPress={() => bottomSheetRef.current?.expand()}>
-          <Text className="text-label">Ajouter</Text>
-          <IconSymbol name="plus.circle" color={colors.text} size={15} />
-        </Button>
+      headerRight: showHeaderAction
+        ? () =>
+          <Button
+            className="flex flex-row items-center gap-2"
+            onPress={() => bottomSheetRef.current?.expand()}>
+            <Text className="text-label">Ajouter</Text>
+            <IconSymbol name="plus.circle" color={colors.text} size={15} />
+          </Button>
+        : undefined
     })
-  }, [navigation, colors]);
+  }, [navigation, colors, showHeaderAction]);
 
 
   return (
