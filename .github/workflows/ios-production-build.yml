@@ -49,7 +49,6 @@ jobs:
 
       # eas-cli epingle sur la majeure en service (28.5.0 au 2026-12-17) :
       # `latest` peut changer de majeure sans qu'aucun diff ne le signale.
-      # Plancher 19.1.0 pour --refresh-ad-hoc-provisioning-profile (ci-dessous).
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
@@ -62,35 +61,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # En non-interactif, EAS doit pouvoir s'authentifier aupres de l'ASC pour
-      # valider ou renouveler les credentials distants : le profil ad hoc de
-      # `preview` expire et le build echoue alors sans qu'aucun diff ne
-      # l'explique. Meme montage que create_release.yml.
-      - name: Write ASC API key
-        env:
-          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
-        run: printf '%s' "$ASC_KEY" > asc-api-key.p8
+      # Pas de cle App Store Connect ici, volontairement : ce workflow ne
+      # soumet rien, et la cle porte les droits App Store de toute l'equipe.
+      # La donner a un job dispatchable elargirait le perimetre pour un besoin
+      # de confort. Consequence assumee : sans le flag
+      # --refresh-ad-hoc-provisioning-profile (qui exige cette cle), un
+      # appareil enregistre apres le dernier profil ad hoc n'installera pas
+      # l'IPA. Le refresh se fait a la main quand des devices changent.
 
       # `if: inputs.mode != 'local'` et non `== 'cloud'` : un input inconnu ou
       # vide doit retomber sur le cloud, jamais produire un job vert sans build.
       - name: Build iOS app (EAS cloud)
         if: inputs.mode != 'local'
-        run: eas build --platform ios --profile preview --non-interactive --refresh-ad-hoc-provisioning-profile --wait
-        env:
-          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
-          EXPO_ASC_KEY_ID: H4WX38MS9P
-          EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
+        run: eas build --platform ios --profile preview --non-interactive --wait
 
-      # `preview` est en distribution interne (ad hoc) : sans ce flag, les
-      # appareils enregistres depuis le dernier profil n'y figurent pas et
-      # l'IPA ne s'installe pas chez le testeur, sans que la CI echoue.
       - name: Build iOS app (local)
         if: inputs.mode == 'local'
-        run: eas build --platform ios --profile preview --local --non-interactive --refresh-ad-hoc-provisioning-profile --output vakeo-app-release.ipa
-        env:
-          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
-          EXPO_ASC_KEY_ID: H4WX38MS9P
-          EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
+        run: eas build --platform ios --profile preview --local --non-interactive --output vakeo-app-release.ipa
 
       - name: Upload IPA artifact
         if: inputs.mode == 'local'
