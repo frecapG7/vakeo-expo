@@ -9,7 +9,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 120 min : un build release minifie (R8 + shrink + arm64) a froid depasse
+    # regulierement les 90 min avec un cache Gradle vide. Un timeout tue en
+    # cours de build ressemble a un echec de compilation : c'est du bruit.
+    timeout-minutes: 120
     permissions:
       contents: read
     steps:
@@ -33,13 +36,19 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      # v4: ne demande plus le paquet legacy 'tools', retire du depot SDK
+      # Google en sept 2026 (setup-android#537, fix depuis v4.0.2).
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
+      # eas-cli epingle sur la majeure en service (28.5.0 au 2026-12-17) :
+      # `latest` peut changer de majeure sans qu'aucun diff ne le signale.
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies

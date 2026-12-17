@@ -1,19 +1,39 @@
 name: iOS App Release Build
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'cloud = Macs EAS (defaut) / local = runner macOS GitHub (penurie)'
+        required: true
+        default: cloud
+        type: choice
+        options:
+          - cloud
+          - local
 
 concurrency:
   group: ios-production-build
-  cancel-in-progress: true
+  # false : annuler le job ne stoppe pas le build EAS deja parti, il continue
+  # (et se facture) pendant qu'un second dispatch en lance un autre. Comme sur
+  # create_release, on laisse la file gerer plutot que d'orpheliner un build.
+  cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: macos-latest
-    timeout-minutes: 180
+    # Defaut cloud : le pool macOS arm64 de GitHub annule les jobs faute de
+    # runner (~15 min de file, 0 step execute, aucun retour a la normale
+    # annonce avant janv-fev 2027). Le mode local reste la pour depanner,
+    # pas comme chemin normal.
+    runs-on: ${{ inputs.mode == 'local' && 'macos-latest' || 'ubuntu-latest' }}
+    # 240 min : en cloud, la file EAS s'ajoute aux 45 min de build et le
+    # timeout du job court pendant l'attente.
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
       - name: Setup xcode
+        if: inputs.mode == 'local'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
@@ -27,19 +47,40 @@ jobs:
           node-version: 22.x
           cache: 'npm'
 
+      # eas-cli epingle sur la majeure en service (28.5.0 au 2026-12-17) :
+      # `latest` peut changer de majeure sans qu'aucun diff ne le signale.
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # Obligatoire dans les deux modes : eas-cli evalue app.config.js sur ce
+      # runner avant d'envoyer le build, et le fichier fait
+      # `require('@expo/config-plugins')` (paquet de node_modules du projet).
       - name: Install dependencies
         run: npm ci
 
-      - name: Build iOS app
+      # Pas de cle App Store Connect ici, volontairement : ce workflow ne
+      # soumet rien, et la cle porte les droits App Store de toute l'equipe.
+      # La donner a un job dispatchable elargirait le perimetre pour un besoin
+      # de confort. Consequence assumee : sans le flag
+      # --refresh-ad-hoc-provisioning-profile (qui exige cette cle), un
+      # appareil enregistre apres le dernier profil ad hoc n'installera pas
+      # l'IPA. Le refresh se fait a la main quand des devices changent.
+
+      # `if: inputs.mode != 'local'` et non `== 'cloud'` : un input inconnu ou
+      # vide doit retomber sur le cloud, jamais produire un job vert sans build.
+      - name: Build iOS app (EAS cloud)
+        if: inputs.mode != 'local'
+        run: eas build --platform ios --profile preview --non-interactive --wait
+
+      - name: Build iOS app (local)
+        if: inputs.mode == 'local'
         run: eas build --platform ios --profile preview --local --non-interactive --output vakeo-app-release.ipa
 
       - name: Upload IPA artifact
+        if: inputs.mode == 'local'
         uses: actions/upload-artifact@v4
         with:
           name: app-release

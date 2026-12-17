@@ -28,16 +28,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Baselines non nulles (lint 7 erreurs / TS 26 / tests preexistants,
-      # voir NOTES-agent.md) : etapes advisory - elles signalent sans bloquer.
+      # Baselines non nulles (lint et tests preexistants, chiffres tenus dans
+      # NOTES-agent.md) : etapes advisory - elles signalent sans bloquer.
       # Retirer les continue-on-error quand les baselines seront nettoyees.
       - name: Lint (advisory)
         run: npm run lint
         continue-on-error: true
 
-      - name: TypeScript (advisory)
+      # `expo-env.d.ts` est gitignore (regenere par `expo start`) : en checkout
+      # propre, tsc ne connait pas les declarations d'assets et sort
+      # `TS2882: Cannot find module ... global.css`. On reecrit le fichier tel
+      # qu'Expo le genere avant de compiler.
+      - name: Generate expo-env.d.ts
+        run: printf '/// <reference types="expo/types" />\n' > expo-env.d.ts
+
+      # TypeScript est bloquant : la baseline est a 0 erreur (verifie le
+      # 2026-12-17, `tsc --noEmit`). Une regression ici ne doit pas atteindre
+      # un build, c'est ce qui coute le plus cher a diagnostiquer en CI.
+      - name: TypeScript
         run: npx tsc --noEmit
-        continue-on-error: true
 
       - name: Tests (advisory)
         run: npx jest --ci

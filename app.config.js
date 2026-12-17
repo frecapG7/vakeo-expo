@@ -50,6 +50,12 @@ const withGradleBuildTuning = (config) =>
 
 const computeVersionCode = (version) => {
   const [major, minor, patch] = version.split('.').map(Number);
+  // La formule n'est injective que sous 100 : 3.1.100 et 3.2.0 donnent le meme
+  // 30200, et Play comme App Store refusent un numero deja consomme. Autant
+  // echouer au build avec un message clair plutot qu'a l'upload.
+  if (!(minor < 100 && patch < 100)) {
+    throw new Error(`Version ${version} non supportee : minor et patch doivent rester < 100`);
+  }
   return major * 10000 + minor * 100 + patch;
 }
 
@@ -65,6 +71,11 @@ export default {
     ios: {
       supportsTablet: true,
       bundleIdentifier: IS_PRODUCTION ? 'com.frecapg7.olyne' : 'com.frecapg7.vakeoexpo',
+      // Meme formule que le versionCode Android : une seule source de verite,
+      // `version` de package.json (bumpee par le workflow de release). Explicite
+      // et obligatoire en build cloud : en `appVersionSource: local`, EAS lit ce
+      // champ, il ne peut pas incrementer un app.config.js dynamique.
+      buildNumber: String(computeVersionCode(packageJson.version)),
       // Universal Links : entitlement natif, donc prebuild + rebuild du dev client.
       // Pas de `?mode=developer` : il exige le mode developpeur sur l'appareil et
       // ne sert qu'a ignorer le cache AASA d'iOS — a poser au cas par cas si une
