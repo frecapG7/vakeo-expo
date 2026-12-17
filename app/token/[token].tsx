@@ -82,6 +82,12 @@ export default function TokenRedirectionPage() {
         });
     };
 
+    // Retour home fiable en cold start : `dismissAll` (= POP_TO_TOP) est un no-op
+    // quand la pile ne contient que cet écran — le cas d'un lien https ouvert app
+    // fermée. `dismissTo` pop vers l'accueil si elle est dans la pile, la
+    // reconstruit sinon.
+    const goHome = () => router.dismissTo("/");
+
     // Privé : le joinToken (valeur du lien) doit voyager avec le seat choisi (spec v3).
     const claimSeat = (tripUserId: string, consent: ConsentPayload | undefined) => joinTrip.mutateAsync({
         ...(resolved?.trip.isPrivate && { joinToken: token }),
@@ -140,7 +146,7 @@ export default function TokenRedirectionPage() {
                         title="Retour à l'accueil"
                         variant="outlined"
                         className="w-full"
-                        onPress={() => router.dismissAll()}
+                        onPress={goHome}
                     />
                 </View>
             </Screen>
@@ -178,7 +184,7 @@ export default function TokenRedirectionPage() {
                         title="Retour à l'accueil"
                         variant="outlined"
                         className="w-full mt-2"
-                        onPress={() => router.dismissAll()}
+                        onPress={goHome}
                     />
                 </View>
             </Screen>

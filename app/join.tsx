@@ -2,6 +2,7 @@ import { FormLink } from "@/components/form/FormLink";
 import { Button } from "@/components/ui/Button";
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import styles from "@/constants/Styles";
+import { SHARE_BASE_URL, SHARE_LINK_PATTERN } from "@/lib/share-links";
 import { useRouter } from "expo-router";
 import { useForm } from "react-hook-form";
 import { Text, View } from "react-native";
@@ -46,13 +47,15 @@ export default function JoinTrip() {
                     Collez le lien pour rejoindre l&apos;aventure
                 </Text>
 
-                {/* Le joinToken v3 est un JWT : la valeur contient des points (header.payload.signature). */}
+                {/* Le joinToken v3 est un JWT : la valeur contient des points (header.payload.signature).
+                    Le lien distribué est le lien https du partage ; le scheme custom reste accepté
+                    pour les liens déjà envoyés (cf. SHARE_LINK_PATTERN). */}
                 <FormLink
                     control={control}
                     name="value"
                     required
-                    placeholder="vakeoexpo://token/..."
-                    pattern={/^(?:https?:\/\/[^/\s]+\/token|vakeoexpo:\/\/token)\/[A-Za-z0-9_.-]+\/?$/}
+                    placeholder={`${SHARE_BASE_URL}/token/...`}
+                    pattern={SHARE_LINK_PATTERN}
                 />
                 <View className="m-5">
                     <Button title="Rejoindre le voyage"

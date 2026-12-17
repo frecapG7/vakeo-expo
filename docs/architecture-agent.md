@@ -124,8 +124,8 @@ Layout / safe area : `GestureHandlerRootView` monté **une fois** dans `app/_lay
 
 - **Accueil** : ids locaux (MMKV) → `useBatchTrips` (POST /v3/trips/batch, pavage 30, credentials par item) → cartes. Trips invisibles = absents de la liste (stale local non droppé automatiquement).
 - **Création** : form multi-étapes → POST /v3/trips (`PostTripResponse` : encodedId, seats, credentials) → stockage `{ _id, user, token }` → `/[id]/(tabs)`.
-- **Invitation (deep link)** : `vakeoexpo://token/<value>` → GET /token/v2/:token → `addStorageTrip` direct. ⚠ v3 : resolve → seat picker → POST /join → stocker token.
-- **Share (v3 depuis le 06/10)** : POST /v3/trips/:id/share au mount de l'écran (`ShareTripResponse { value, type: "joinToken" }`) ; idempotence backend (Q4) à confirmer. Écran : QR sur carte, 3 boutons de partage en cartes All In (couleur de marque sur l'icône uniquement).
+- **Invitation (deep link)** : le lien distribué est `https://allinapp.fr/token/<value>` (Universal Link / App Link) ; le scheme custom (`olyne://` prod, `vakeoexpo://` dev) reste accepté au collage mais n'est plus émis — cf. `lib/share-links.ts`. Réception : `/token/[token]` → GET /v3/token/:value → seat picker → POST /join → stocker token.
+- **Share (v3 depuis le 06/10, lien https depuis le 2026-12-16)** : POST /v3/trips/:id/share au mount de l'écran (`ShareTripResponse { value, type: "joinToken" }`) ; idempotence backend (Q4) à confirmer. Écran : QR sur carte (lien https, plus de scheme en dur), cartes All In WhatsApp / share sheet natif / copier.
 - **Étapes (refondu 2026-10-06)** : timeline (GET /v3/stops) → éditeur unique en sheet (création = POST avec brouillon possible, édition = PUT) ; complétion d'étape = `location && accommodation` (front), socle de la gamification (barre étapes, à partager avec le ring dashboard).
 
 ## Gamification (proposé 2026-10-06 — en cours de validation)

@@ -14,15 +14,43 @@ Contraintes posées :
 
 ---
 
+## 0. État au 2026-12-16 (issue #144)
+
+Front livré, back/infra en attente. Rien n'est vérifiable sur device tant que
+ces trois points ne sont pas en place sur `allinapp.fr` : les deux fichiers
+well-known et la page de repli `/token/:value` (§1). Ce qui est fait côté app :
+
+- `app.config.js` : `ios.associatedDomains`, `android.intentFilters`
+  (`autoVerify`), `extra.linkUrl`. → **prebuild + rebuild du dev client**.
+- `app/[id]/share.tsx` : lien https distribué (QR + presse-papier + WhatsApp),
+  Messenger remplacé par le share sheet natif.
+- `app/join.tsx` : placeholder https, pattern sans scheme nommé.
+- Réception : rien à coder (expo-router matche `/token/[token]` quel que soit
+  l'hôte). **Une seule correction nécessaire au cold start** : les deux CTA
+  « Retour à l'accueil » de `app/token/[token].tsx` passaient par
+  `router.dismissAll()` (= `POP_TO_TOP`), no-op quand la pile ne contient que cet
+  écran — donc un lien expiré ouvert app fermée laissait un bouton mort.
+  Remplacés par `router.dismissTo("/")`. À valider sur device (lien tapé app
+  fermée → resolve → seat picker, et 404 → accueil).
+
+À fournir par le back/infra : TEAMID Apple, URL App Store (`ascAppId`
+6788799778) et Play Store, empreintes des clés (Play App Signing + keystore
+dev). Détail et pièges : §1 et « Pièges connus ».
+
+---
+
 ## 1. Back / infra — le gros du travail
 
 ### 1.1 Domaine
 
-- Choisir le domaine des liens (ex. `join.<marque>.app`, ou un sous-domaine du
-  domaine existant). Il doit servir du HTTPS valide, sans redirect 301 sur les
-  fichiers well-known.
+- **Décidé (issue #144) : l'apex `allinapp.fr`** — c'est lui qui porte la
+  vitrine, et il doit servir du HTTPS valide, sans redirect 301 sur les fichiers
+  well-known. L'API est sur `api.allinapp.fr` depuis la Phase 8, l'apex reste
+  libre pour `/token` et `/.well-known`.
 - Le domaine du lien et le domaine qui sert les fichiers de vérification doivent
-  être **exactement les mêmes** (sous-domaine compris).
+  être **exactement les mêmes** (sous-domaine compris). Côté app, l'hôte est
+  unique : `LINK_HOST` dans `app.config.js` (entitlements iOS + intent filter
+  Android + `extra.linkUrl`).
 
 ### 1.2 Page de fallback `GET /token/:value` (web)
 
@@ -85,9 +113,25 @@ Servi en `application/json` (chemin **sans** extension `.json`), HTTPS, aucun re
 ## 2. Front — config Expo
 
 - `app.config.js` : `ios.associatedDomains: ["applinks:<domaine>"]`
-  (entitlement natif → **rebuild du dev client obligatoire**).
-- Android : rien à déclarer côté app ; c'est l'assetlinks.json qui fait le lien
-  package + empreinte.
+  (entitlement natif → **rebuild du dev client obligatoire**), plus
+  `android.intentFilters` (voir ci-dessous) et `extra.linkUrl`.
+- Android : **si, il y a quelque chose à déclarer.** L'`assetlinks.json` ne fait
+  que prouver le package + l'empreinte ; c'est l'intent filter qui déclare
+  l'hôte et `autoVerify`. Sans lui, le fichier well-known n'est jamais consulté et
+  le lien s'ouvre dans le navigateur à chaque fois :
+
+  ```js
+  android: {
+    intentFilters: [{
+      action: 'VIEW',
+      autoVerify: true,
+      data: [{ scheme: 'https', host: '<domaine>', pathPrefix: '/token/' }],
+      category: ['BROWSABLE', 'DEFAULT'],
+    }],
+  }
+  ```
+
+  Hôte et préfixe doivent correspondre **exactement** au lien distribué.
 - Récupérer l'empreinte du keystore : `eas credentials` (si keystore EAS)
   ou `keytool -list -v -keystore <keystore>` en local.
 
@@ -96,11 +140,17 @@ Servi en `application/json` (chemin **sans** extension `.json`), HTTPS, aucun re
 - Construire et distribuer le lien https : `https://<domaine>/token/<jwt>`
   (QR, bouton copier, WhatsApp `wa.me/?text=<lien>` — enfin cliquable).
 - Le bouton Messenger actuel (`m.me/?link=…`) ne partage rien (param ignoré) :
-  à remplacer par le share sheet natif (`Share.share`) ou un simple copier.
-- Au passage, finir de remplacer le scheme en dur : `vakeoexpo://` est codé en
-  littéral alors que le scheme prod est `olyne://` — le QR/copié actuel est mort
-  en prod. Construire le scheme depuis la config (`expo-linking`), pas un
-  littéral.
+  remplacé par le share sheet natif (`Share.share`).
+- Le scheme en dur (`vakeoexpo://` alors que le scheme prod est `olyne://`) a
+  **disparu** : plus un seul literal de scheme côté app, le lien distribué est
+  toujours https. Le scheme reste toléré à la réception (liens déjà envoyés).
+
+**Implémenté le 2026-12-16** : source unique `lib/share-links.ts` —
+`SHARE_BASE_URL` (lue depuis `extra.linkUrl` dans `app.config.js`, repli prod et
+log d'erreur en dev, même pattern que `lib/legal.ts`), `buildShareLink(value)`,
+et `SHARE_LINK_PATTERN` (https, ou scheme custom quelconque pour les liens
+legacy — aucun scheme nommé, c'est la résolution du token qui valide). Le champ
+de `app/join.tsx` en dérive son placeholder et son pattern.
 
 ## 4. Front — réception
 

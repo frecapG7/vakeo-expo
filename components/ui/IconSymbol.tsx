@@ -54,6 +54,7 @@ const MAPPING = {
   "circle.fill": "radio-button-checked",
   "message": "chat-bubble-outline",
   "doc.on.doc": "content-copy",
+  "square.and.arrow.up": "share",
   "list.bullet": "list",
   "person": "person",
   "person.2.fill": "people",
