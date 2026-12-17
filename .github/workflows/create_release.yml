@@ -91,10 +91,12 @@ jobs:
         with:
           packages: 'platform-tools'
 
+      # eas-cli epingle sur la majeure : `latest` peut passer en 17.x sans
+      # qu'aucun diff ne le signale, et changer le comportement du build.
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 16.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
@@ -112,9 +114,14 @@ jobs:
           path: app-release.aab
           retention-days: 14
 
+      # Le secret passe par l'environnement, pas par la ligne de commande :
+      # insere tel quel dans le `run`, il casse le build des qu'il contient une
+      # apostrophe et il est visible dans le process.
       - name: Submit to Google Play
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.ANDROID_SERVICE_ACCOUNT_JSON }}
         run: |
-          echo '${{ secrets.ANDROID_SERVICE_ACCOUNT_JSON }}' > service-account.json
+          printf '%s' "$SERVICE_ACCOUNT_JSON" > service-account.json
           eas submit --platform android --path app-release.aab --non-interactive --profile production
 
   build-ios:
@@ -144,7 +151,7 @@ jobs:
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 16.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
@@ -154,7 +161,9 @@ jobs:
       # pour valider ou renouveler les credentials distants (le profil store
       # expire tous les 12 mois). Voir https://docs.expo.dev/build/building-on-ci/
       - name: Write ASC API key
-        run: echo '${{ secrets.APP_STORE_CONNECT_API_KEY }}' > asc-api-key.p8
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: printf '%s' "$ASC_KEY" > asc-api-key.p8
 
       - name: Build iOS
         run: eas build --platform ios --non-interactive --profile production --local --output app-release.ipa
@@ -171,6 +180,8 @@ jobs:
           retention-days: 14
 
       - name: Submit to App Store
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: |
-          echo '${{ secrets.APP_STORE_CONNECT_API_KEY }}' > asc-api-key.json
+          printf '%s' "$ASC_KEY" > asc-api-key.json
           eas submit --platform ios --path app-release.ipa --non-interactive --profile production

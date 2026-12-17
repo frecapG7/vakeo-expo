@@ -27,17 +27,32 @@ jobs:
           node-version: 22.x
           cache: 'npm'
 
+      # eas-cli epingle sur la majeure : `latest` peut passer en 17.x sans
+      # qu'aucun diff ne le signale, et changer le comportement du build.
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: latest
+          eas-version: 16.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
         run: npm ci
 
+      # En non-interactif, `eas build --local` doit pouvoir s'authentifier
+      # aupres de l'ASC pour valider ou renouveler les credentials distants :
+      # le profil ad hoc de `preview` expire et le build echoue alors sans
+      # qu'aucun diff ne l'explique. Meme montage que create_release.yml.
+      - name: Write ASC API key
+        env:
+          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: printf '%s' "$ASC_KEY" > asc-api-key.p8
+
       - name: Build iOS app
         run: eas build --platform ios --profile preview --local --non-interactive --output vakeo-app-release.ipa
+        env:
+          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
+          EXPO_ASC_KEY_ID: H4WX38MS9P
+          EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
