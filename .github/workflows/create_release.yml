@@ -26,6 +26,20 @@ jobs:
     outputs:
       new-version: ${{ steps.version.outputs.new_version }}
     steps:
+      # Une release se dispatche depuis `main` uniquement : `npm version` agit
+      # sur la ref courante et pousse cette branche + son tag, donc dispatcher
+      # depuis une feature branch publie cette branche sur les stores. On
+      # echoue ici, visiblement, plutot que de sauter le job : un run vert dont
+      # tous les jobs sont "skipped" se lit comme un succes.
+      - name: Guard branch
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::Release refusee : dispatchee depuis $REF. Relance-la depuis main."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
         with:
