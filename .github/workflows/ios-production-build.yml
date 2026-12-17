@@ -14,7 +14,10 @@ on:
 
 concurrency:
   group: ios-production-build
-  cancel-in-progress: true
+  # false : annuler le job ne stoppe pas le build EAS deja parti, il continue
+  # (et se facture) pendant qu'un second dispatch en lance un autre. Comme sur
+  # create_release, on laisse la file gerer plutot que d'orpheliner un build.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -44,18 +47,19 @@ jobs:
           node-version: 22.x
           cache: 'npm'
 
-      # eas-cli epingle sur la majeure : `latest` peut passer en 17.x sans
-      # qu'aucun diff ne le signale, et changer le comportement du build.
+      # eas-cli epingle sur la majeure en service (28.5.0 au 2026-12-17) :
+      # `latest` peut changer de majeure sans qu'aucun diff ne le signale.
+      # Plancher 19.1.0 pour --refresh-ad-hoc-provisioning-profile (ci-dessous).
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: 16.x
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # En cloud, EAS installe les dependances sur sa propre machine depuis le
-      # lockfile : rien a installer ici.
+      # Obligatoire dans les deux modes : eas-cli evalue app.config.js sur ce
+      # runner avant d'envoyer le build, et le fichier fait
+      # `require('@expo/config-plugins')` (paquet de node_modules du projet).
       - name: Install dependencies
-        if: inputs.mode == 'local'
         run: npm ci
 
       # En non-interactif, EAS doit pouvoir s'authentifier aupres de l'ASC pour
@@ -67,17 +71,22 @@ jobs:
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: printf '%s' "$ASC_KEY" > asc-api-key.p8
 
+      # `if: inputs.mode != 'local'` et non `== 'cloud'` : un input inconnu ou
+      # vide doit retomber sur le cloud, jamais produire un job vert sans build.
       - name: Build iOS app (EAS cloud)
-        if: inputs.mode == 'cloud'
-        run: eas build --platform ios --profile preview --non-interactive --wait
+        if: inputs.mode != 'local'
+        run: eas build --platform ios --profile preview --non-interactive --refresh-ad-hoc-provisioning-profile --wait
         env:
           EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
           EXPO_ASC_KEY_ID: H4WX38MS9P
           EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
 
+      # `preview` est en distribution interne (ad hoc) : sans ce flag, les
+      # appareils enregistres depuis le dernier profil n'y figurent pas et
+      # l'IPA ne s'installe pas chez le testeur, sans que la CI echoue.
       - name: Build iOS app (local)
         if: inputs.mode == 'local'
-        run: eas build --platform ios --profile preview --local --non-interactive --output vakeo-app-release.ipa
+        run: eas build --platform ios --profile preview --local --non-interactive --refresh-ad-hoc-provisioning-profile --output vakeo-app-release.ipa
         env:
           EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
           EXPO_ASC_KEY_ID: H4WX38MS9P

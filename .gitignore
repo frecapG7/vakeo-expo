@@ -18,6 +18,10 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Secrets ecrits par .github/workflows/create_release.yml
+service-account.json
+asc-api-key.json
+
 # Metro
 .metro-health-check*
 

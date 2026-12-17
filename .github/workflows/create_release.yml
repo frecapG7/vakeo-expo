@@ -91,12 +91,12 @@ jobs:
         with:
           packages: 'platform-tools'
 
-      # eas-cli epingle sur la majeure : `latest` peut passer en 17.x sans
-      # qu'aucun diff ne le signale, et changer le comportement du build.
+      # eas-cli epingle sur la majeure en service (28.5.0 au 2026-12-17) :
+      # `latest` peut changer de majeure sans qu'aucun diff ne le signale.
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: 16.x
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
@@ -136,6 +136,11 @@ jobs:
     timeout-minutes: 240
     permissions:
       contents: read
+    # eas-cli evalue app.config.js LOCALEMENT (projectId, version, buildNumber)
+    # avant d'envoyer le build. Sans APP_ENVIRONMENT, il resout le bundle id et
+    # le nom de dev au lieu de la prod.
+    env:
+      APP_ENVIRONMENT: production
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -152,11 +157,16 @@ jobs:
       - name: Setup Expo
         uses: expo/expo-github-action@v8
         with:
-          eas-version: 16.x
+          eas-version: 28.x
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Pas de `npm ci` : le build ne tourne plus ici, EAS installe les
-      # dependances sur sa propre machine depuis le lockfile.
+      # Ne pas retirer : ce `npm ci` sert a l'evaluation locale de
+      # app.config.js, pas au build distant. Le fichier fait
+      # `require('@expo/config-plugins')` au niveau module, paquet present
+      # seulement dans node_modules du projet : sans lui, eas-cli meurt sur
+      # MODULE_NOT_FOUND avant d'avoir envoye quoi que ce soit.
+      - name: Install dependencies
+        run: npm ci
 
       # En non-interactif, EAS doit pouvoir s'authentifier aupres de l'ASC
       # pour valider ou renouveler les credentials distants (le profil store
@@ -166,20 +176,30 @@ jobs:
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: printf '%s' "$ASC_KEY" > asc-api-key.p8
 
-      # `--wait` : le job attend la fin du build distant, sans quoi la
-      # soumission n'aurait aucun artefact a consommer.
+      # `--wait` : le job attend la fin du build distant, sans quoi il n'y a
+      # aucun build a soumettre. `--json` : on garde l'identifiant produit.
       - name: Build iOS (EAS cloud)
-        run: eas build --platform ios --non-interactive --profile production --wait
+        run: eas build --platform ios --non-interactive --profile production --wait --json > build.json
         env:
           EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
           EXPO_ASC_KEY_ID: H4WX38MS9P
           EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
 
-      # `--latest` : on soumet le build qui vient de se terminer. Plus d'IPA
-      # local, donc plus de `--path app-release.ipa`.
+      # `eas submit --latest` prend le build le plus recent de la plateforme,
+      # tous profils et toutes branches confondus : un dev client lance entre
+      # temps serait soumis a la place du build de prod. On soumet donc l'ID
+      # exact de celui qu'on vient de produire.
+      - name: Read EAS build id
+        run: |
+          BUILD_ID=$(node -e "const j = require('./build.json'); const b = Array.isArray(j) ? j[0] : j; process.stdout.write(b.id || '')")
+          if [ -z "$BUILD_ID" ]; then echo "Aucun id de build dans build.json" >&2; exit 1; fi
+          echo "EAS build id: $BUILD_ID"
+          echo "EAS_BUILD_ID=$BUILD_ID" >> "$GITHUB_ENV"
+          echo "Build EAS \`$BUILD_ID\` pret a etre soumis" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Submit to App Store
         env:
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: |
           printf '%s' "$ASC_KEY" > asc-api-key.json
-          eas submit --platform ios --latest --non-interactive --profile production
+          eas submit --platform ios --id "$EAS_BUILD_ID" --non-interactive --profile production

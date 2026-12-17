@@ -50,6 +50,12 @@ const withGradleBuildTuning = (config) =>
 
 const computeVersionCode = (version) => {
   const [major, minor, patch] = version.split('.').map(Number);
+  // La formule n'est injective que sous 100 : 3.1.100 et 3.2.0 donnent le meme
+  // 30200, et Play comme App Store refusent un numero deja consomme. Autant
+  // echouer au build avec un message clair plutot qu'a l'upload.
+  if (!(minor < 100 && patch < 100)) {
+    throw new Error(`Version ${version} non supportee : minor et patch doivent rester < 100`);
+  }
   return major * 10000 + minor * 100 + patch;
 }
 
