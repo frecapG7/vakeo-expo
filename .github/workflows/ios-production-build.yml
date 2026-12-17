@@ -1,6 +1,16 @@
 name: iOS App Release Build
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'cloud = Macs EAS (defaut) / local = runner macOS GitHub (penurie)'
+        required: true
+        default: cloud
+        type: choice
+        options:
+          - cloud
+          - local
 
 concurrency:
   group: ios-production-build
@@ -8,12 +18,19 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
-    timeout-minutes: 180
+    # Defaut cloud : le pool macOS arm64 de GitHub annule les jobs faute de
+    # runner (~15 min de file, 0 step execute, aucun retour a la normale
+    # annonce avant janv-fev 2027). Le mode local reste la pour depanner,
+    # pas comme chemin normal.
+    runs-on: ${{ inputs.mode == 'local' && 'macos-latest' || 'ubuntu-latest' }}
+    # 240 min : en cloud, la file EAS s'ajoute aux 45 min de build et le
+    # timeout du job court pendant l'attente.
+    timeout-minutes: 240
     permissions:
       contents: read
     steps:
       - name: Setup xcode
+        if: inputs.mode == 'local'
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
@@ -35,19 +52,31 @@ jobs:
           eas-version: 16.x
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # En cloud, EAS installe les dependances sur sa propre machine depuis le
+      # lockfile : rien a installer ici.
       - name: Install dependencies
+        if: inputs.mode == 'local'
         run: npm ci
 
-      # En non-interactif, `eas build --local` doit pouvoir s'authentifier
-      # aupres de l'ASC pour valider ou renouveler les credentials distants :
-      # le profil ad hoc de `preview` expire et le build echoue alors sans
-      # qu'aucun diff ne l'explique. Meme montage que create_release.yml.
+      # En non-interactif, EAS doit pouvoir s'authentifier aupres de l'ASC pour
+      # valider ou renouveler les credentials distants : le profil ad hoc de
+      # `preview` expire et le build echoue alors sans qu'aucun diff ne
+      # l'explique. Meme montage que create_release.yml.
       - name: Write ASC API key
         env:
           ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
         run: printf '%s' "$ASC_KEY" > asc-api-key.p8
 
-      - name: Build iOS app
+      - name: Build iOS app (EAS cloud)
+        if: inputs.mode == 'cloud'
+        run: eas build --platform ios --profile preview --non-interactive --wait
+        env:
+          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
+          EXPO_ASC_KEY_ID: H4WX38MS9P
+          EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
+
+      - name: Build iOS app (local)
+        if: inputs.mode == 'local'
         run: eas build --platform ios --profile preview --local --non-interactive --output vakeo-app-release.ipa
         env:
           EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/asc-api-key.p8
@@ -55,6 +84,7 @@ jobs:
           EXPO_ASC_ISSUER_ID: c44dbaa3-0315-47ef-bf05-0d90cc340ba2
 
       - name: Upload IPA artifact
+        if: inputs.mode == 'local'
         uses: actions/upload-artifact@v4
         with:
           name: app-release

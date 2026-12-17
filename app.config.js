@@ -65,6 +65,11 @@ export default {
     ios: {
       supportsTablet: true,
       bundleIdentifier: IS_PRODUCTION ? 'com.frecapg7.olyne' : 'com.frecapg7.vakeoexpo',
+      // Meme formule que le versionCode Android : une seule source de verite,
+      // `version` de package.json (bumpee par le workflow de release). Explicite
+      // et obligatoire en build cloud : en `appVersionSource: local`, EAS lit ce
+      // champ, il ne peut pas incrementer un app.config.js dynamique.
+      buildNumber: String(computeVersionCode(packageJson.version)),
       // Universal Links : entitlement natif, donc prebuild + rebuild du dev client.
       // Pas de `?mode=developer` : il exige le mode developpeur sur l'appareil et
       // ne sert qu'a ignorer le cache AASA d'iOS — a poser au cas par cas si une
