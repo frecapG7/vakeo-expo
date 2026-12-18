@@ -28,7 +28,7 @@ export const Spinner = ({ size = 'medium', color }: SpinnerProps) => {
             -1,
             false
         );
-    }, []);
+    }, [spin]);
 
     const spinStyle = useAnimatedStyle(() => ({
         transform: [{ rotate: `${spin.value}deg` }],

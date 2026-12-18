@@ -64,7 +64,7 @@ export const ConversationsEmptyState = ({ isLoading, onNewConversation }: Conver
                             </View>
                         </Animated.View>
                     </View>
-                    <Text className="text-h1 text-center text-night dark:text-white">C'est calme par ici…</Text>
+                    <Text className="text-h1 text-center text-night dark:text-white">C&apos;est calme par ici…</Text>
                     <Text className="text-sm text-center text-gray-500 dark:text-gray-400">
                         Lance la discussion avec ton groupe de voyage.
                     </Text>

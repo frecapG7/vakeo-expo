@@ -5,8 +5,8 @@ import { Link, TripStop } from "@/types/models";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import * as Clipboard from 'expo-clipboard';
 import { Image, ImageBackground } from "expo-image";
-import React, { useEffect, useState } from "react";
-import { Control, useController, useFormState } from "react-hook-form";
+import React, { useState } from "react";
+import { Control, useController } from "react-hook-form";
 import { Linking, Pressable, Text, useColorScheme, View } from "react-native";
 import Animated, { BounceIn, BounceOut, SlideInLeft, SlideOutRight } from "react-native-reanimated";
 import { Toast } from "toastify-react-native";
@@ -23,14 +23,11 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
 
     const isDark = useColorScheme() === "dark";
 
-    const { isSubmitting } = useFormState({
-        control
-    });
     const { field: { value: accommodation, onChange: setAccommodation } } = useController({
         control,
         name: "accommodation"
     });
-    const [editMode, setEditMode] = useState(!accommodation);
+    const [isPreviewing, setIsPreviewing] = useState(false);
 
     const { inputPlaceHolder } = useColors();
     const postLinkPreview = usePostLinkPreview();
@@ -38,6 +35,7 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
     const handleSubmitLink = async (data: Omit<Link, '_id'>) => {
         setAccommodation(data);
         setInput("");
+        setIsPreviewing(false);
     };
 
     const onLinkClick = async () => {
@@ -57,7 +55,7 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
             Toast.warn("Le lien utilisé n'est pas valide");
             return;
         }
-        setEditMode(false);
+        setIsPreviewing(true);
         try {
             const response = await postLinkPreview.mutateAsync(text);
             if (response.success && response.data) {
@@ -75,16 +73,12 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
                 Toast.warn("Prévisualisation non disponible");
             }
         } catch {
-            setEditMode(true);
+            setIsPreviewing(false);
         }
 
     }
 
-    useEffect(() => {
-        setEditMode(!accommodation);
-    }, [accommodation]);
-
-    if (!editMode) {
+    if (isPreviewing || accommodation) {
         if (!accommodation)
             return (
                 <View>

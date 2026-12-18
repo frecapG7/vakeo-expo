@@ -23,7 +23,7 @@ export const ItemUsersForm = ({ control }: {
         name: "users",
     })
 
-    const [me, setMe] = useState(users[0]?.id);
+    const [me] = useState(users[0]?.id);
 
     return (
         <View className="flex flex-col gap-0 bg-gray-200 rounded-lg divider-solid divider-white">

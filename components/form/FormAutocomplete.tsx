@@ -40,6 +40,8 @@ export const FormAutocomplete = ({
 
     useEffect(() => {
         if (error) {
+            // Faux positif React Compiler : mutation volontaire d'un shared value Reanimated.
+            // eslint-disable-next-line react-hooks/immutability
             shakeAnimation.value = withRepeat(withTiming(20, {
                 duration: 100,
                 easing: Easing.linear,
@@ -56,13 +58,7 @@ export const FormAutocomplete = ({
     }, [error]);
 
     const [showDropdown, setShowDropdown] = useState(false);
-    const [inputValue, setInputValue] = useState<string>(value ?? '');
-
-    useEffect(() => {
-        if (value !== inputValue) {
-            setInputValue(value ?? '');
-        }
-    }, [value]);
+    const inputValue: string = value ?? '';
 
     const filteredSuggestions = inputValue.length > 0
         ? suggestions.filter(s => 
@@ -71,13 +67,11 @@ export const FormAutocomplete = ({
         : [];
 
     const handleChangeText = (text: string) => {
-        setInputValue(text);
         onChange(text);
         setShowDropdown(text.length > 0);
     };
 
     const handleSelectSuggestion = (suggestion: string) => {
-        setInputValue(suggestion);
         onChange(suggestion);
         setShowDropdown(false);
     };

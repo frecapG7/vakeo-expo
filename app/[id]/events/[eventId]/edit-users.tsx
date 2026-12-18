@@ -42,7 +42,7 @@ export default function EditEventUsers() {
     useEffect(() => {
         if (event)
             reset(event);
-    }, [event]);
+    }, [event, reset]);
 
 
     if (!trip)

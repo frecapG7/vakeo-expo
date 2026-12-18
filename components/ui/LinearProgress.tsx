@@ -1,7 +1,7 @@
 import { View } from "react-native";
 
 
-export const LinearProgress = ({ progress = 0, color = "bg-green-400" , disabled = false}: { progress: number, color?: String, disabled ?: boolean }) => {
+export const LinearProgress = ({ progress = 0, color = "bg-green-400" , disabled = false}: { progress: number, color?: string, disabled ?: boolean }) => {
 
 
 

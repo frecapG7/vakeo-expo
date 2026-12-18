@@ -19,6 +19,7 @@ export default function TripMessages() {
     const postMessage = usePostMessage(trip?._id, me?._id, eventId);
     const { mutate: markAllAsRead } = useMarkAllAsRead(trip?._id, me?._id, eventId, true);
     const toggleReaction = useToggleReaction(trip?._id, me?._id, eventId);
+    const meId = me?._id;
 
     // L'API renvoie { emoji, users } ; la lib de chat attend { emoji, userIds }.
     const messages = useMemo(() => (data?.pages.flatMap((page) => page.messages) ?? []).map(({ reactions, ...message }) => ({
@@ -31,10 +32,10 @@ export default function TripMessages() {
     }, [postMessage]);
 
     const onReactionPress = useCallback((message: IMessage, emoji: string) => {
-        if (!me?._id) return;
-        const currentReaction = message.reactions?.find((reaction) => reaction.userIds.includes(me._id))?.emoji;
+        if (!meId) return;
+        const currentReaction = message.reactions?.find((reaction) => reaction.userIds.includes(meId))?.emoji;
         toggleReaction.mutate({ messageId: String(message._id), emoji, currentReaction });
-    }, [toggleReaction, me?._id]);
+    }, [toggleReaction, meId]);
 
     // Menu contextuel au long press : « Signaler » sur les messages des autres
     // participants. Le menu ne sait pas griser une entree, donc un message deja

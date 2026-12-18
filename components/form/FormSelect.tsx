@@ -17,7 +17,7 @@ export const FormSelect = ({ control, name, label, options = [] }: {
 
 
 
-    const { field: { onChange, value, onBlur, ref } } = useController({
+    const { field: { onChange, value } } = useController({
         control,
         name,
         defaultValue: ''
