@@ -35,6 +35,8 @@ export const FormSwitch = ({
 
     useEffect(() => {
         if (error) {
+            // Faux positif React Compiler : mutation volontaire d'un shared value Reanimated.
+            // eslint-disable-next-line react-hooks/immutability
             shakeAnimation.value = withRepeat(withTiming(10, {
                 duration: 100,
                 easing: Easing.linear,

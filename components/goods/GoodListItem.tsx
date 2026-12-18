@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { Skeleton } from "../ui/Skeleton";
 
 
-export const GoodListItemSkeleton = ({ }) => {
+export const GoodListItemSkeleton = () => {
 
     return (
         <View className="gap-1">

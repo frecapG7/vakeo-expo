@@ -16,8 +16,7 @@ export const FormCheckbox = ({
 }) => {
 
 
-    const { field: { value, onChange, ref },
-        fieldState: { error } } = useController({
+    const { field: { value, onChange } } = useController({
             name,
             control,
             rules,

@@ -34,6 +34,8 @@ export const FormNumberV2 = ({ control, name, placeholder, rules, endAdornment, 
 
     useEffect(() => {
         if (error) {
+            // Faux positif React Compiler : mutation volontaire d'un shared value Reanimated.
+            // eslint-disable-next-line react-hooks/immutability
             shakeAnimation.value = withRepeat(withTiming(20, {
                 duration: 100,
                 easing: Easing.linear,

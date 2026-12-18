@@ -75,7 +75,7 @@ export default function EditTripEvent() {
     useEffect(() => {
         if (event)
             reset(event);
-    }, [event]);
+    }, [event, reset]);
 
     return (
         <Screen className="bg-mist dark:bg-ink">

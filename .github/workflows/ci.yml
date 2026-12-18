@@ -17,10 +17,10 @@ jobs:
       contents: read
     steps:
       - name: Setup repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup node
-        uses: actions/setup-node@v4.0.2
+        uses: actions/setup-node@v5
         with:
           node-version: 22.x
           cache: 'npm'
@@ -28,12 +28,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Baselines non nulles (lint et tests preexistants, chiffres tenus dans
-      # NOTES-agent.md) : etapes advisory - elles signalent sans bloquer.
-      # Retirer les continue-on-error quand les baselines seront nettoyees.
-      - name: Lint (advisory)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       # `expo-env.d.ts` est gitignore (regenere par `expo start`) : en checkout
       # propre, tsc ne connait pas les declarations d'assets et sort
@@ -48,6 +44,5 @@ jobs:
       - name: TypeScript
         run: npx tsc --noEmit
 
-      - name: Tests (advisory)
+      - name: Tests
         run: npx jest --ci
-        continue-on-error: true

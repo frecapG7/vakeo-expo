@@ -19,7 +19,7 @@ export const Switch = ({ value = false, onSwitch, disabled = false }: { value: b
                 easing: Easing.out(Easing.ease)
             }
         )
-    }, [value]);
+    }, [value, offset]);
 
 
     const animatedStyle = useAnimatedStyle(() => {
