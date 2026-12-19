@@ -50,7 +50,8 @@ export default function NewEventUsers() {
                 <KeyboardAvoidingView behavior="padding"
                     keyboardVerticalOffset={keyboard.offset}
                     className="flex-1">
-                    <Animated.ScrollView keyboardShouldPersistTaps="handled">
+                    <Animated.ScrollView keyboardShouldPersistTaps="handled"
+                        contentInsetAdjustmentBehavior="automatic">
 
                         <View className="m-5 gap-2">
                             <Text className="font-bold text-2xl text-night dark:text-white">
