@@ -158,3 +158,36 @@ export const resolveAffiliateUrl = (url: string, surface?: AffiliateSurface): st
 /** Lien tracké d'un marchand du catalogue, pour les surfaces qui l'affichent. */
 export const merchantTrackedUrl = (merchant: AffiliateMerchant, surface: AffiliateSurface): string =>
     resolveAffiliateUrl(merchant.url, surface);
+
+/**
+ * Sens inverse de resolveAffiliateUrl : ramène un lien tracké Awin à son URL
+ * canonique (paramètre `ued`). C'est le point d'assainissement unique — les
+ * formulaires de liens l'utilisent avant preview et persistance pour qu'aucun
+ * lien tracké (awinaffid inclus) ne soit stocké, partagé aux participants ou
+ * soumis au scraper /link-preview.
+ *
+ * Fail-open comme le résolveur : hostname non Awin, `ued` absent, décodage ou
+ * destination invalides → l'URL d'origine est retournée inchangée. Le `ued`
+ * est extrait par regex puis décodé une seule fois (decodeURIComponent), en
+ * miroir exact de l'encodage de buildAwinUrl — URLSearchParams ne doit pas
+ * intervenir (son parsing RN traite `+` comme un espace).
+ */
+export const canonicalizeAffiliateUrl = (url: string): string => {
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+            return url;
+        if (normaliseHostname(parsed.hostname) !== "awin1.com")
+            return url;
+        const match = /[?&]ued=([^&]*)/.exec(parsed.search);
+        if (!match)
+            return url;
+        const destination = decodeURIComponent(match[1]);
+        const canonical = new URL(destination);
+        if (canonical.protocol !== "http:" && canonical.protocol !== "https:")
+            return url;
+        return destination;
+    } catch {
+        return url;
+    }
+};

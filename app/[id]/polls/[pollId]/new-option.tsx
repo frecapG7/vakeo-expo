@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import styles from "@/constants/Styles";
 import { usePostLinkPreview } from "@/hooks/api/useLinkPreview";
 import { useGetPoll, usePutPoll } from "@/hooks/api/usePolls";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import { DatePollOption, HousingPollOption, OtherPollOption, PollOption } from "@/types/models";
 import { Image, ImageBackground } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -57,7 +58,11 @@ export default function NewPollOptionPage() {
             } as DatePollOption;
         }
         else if (poll?.type === "HousingPoll") {
-            typedOption = data as HousingPollOption;
+            // Assainissement : l'URL de l'option part sous sa forme canonique.
+            typedOption = {
+                ...data,
+                url: canonicalizeAffiliateUrl(String(data.url ?? ""))
+            } as HousingPollOption;
         }
         else {
             typedOption = data as OtherPollOption;
