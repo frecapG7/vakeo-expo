@@ -2,7 +2,7 @@ import { TripUsersForm } from "@/components/trips/TripUsersForm";
 import { ConsentNotice } from "@/components/consent/ConsentNotice";
 import { Button } from "@/components/ui/Button";
 import { Screen } from "@/components/ui/Screen";
-import { usePostTrip } from "@/hooks/api/useTrips";
+import { usePostTrip, type PostTripResponse } from "@/hooks/api/useTrips";
 import { grantConsent, getConsentPayload, hasValidConsent } from "@/hooks/storage/useConsent";
 import { useAddStorageTrip } from "@/hooks/storage/useStorageTrips";
 import { useKeyboardOffset } from "@/hooks/styles/useKeyboardOffset";
@@ -12,6 +12,7 @@ import { useRef, type ComponentRef } from "react";
 import { useFormContext } from "react-hook-form";
 import { View, Text, KeyboardAvoidingView } from "react-native";
 import Animated from "react-native-reanimated";
+import { Toast } from "toastify-react-native";
 
 
 export default function NewTripUsers() {
@@ -37,17 +38,36 @@ export default function NewTripUsers() {
         // L'accord part dans l'écriture qui crée le siège du créateur, pas dans une
         // seconde requête : le back le refuse sur une entrée de `users` (400), et un
         // siège ne doit jamais exister sans l'accord que son titulaire vient de donner.
-        const result = await postTrip.mutateAsync({
-            ...data,
-            consent: getConsentPayload("cgu")
-        });
+        // Le toast d'échec serveur est déjà porté par l'interceptor : on avale
+        // l'erreur pour éviter une rejection flottante dans handleSubmit.
+        let result: PostTripResponse;
+        try {
+            result = await postTrip.mutateAsync({
+                ...data,
+                consent: getConsentPayload("cgu")
+            });
+        } catch (err) {
+            console.warn("Création voyage : échec serveur", err instanceof Error ? err.message : String(err));
+            return;
+        }
+
         // v3 : stockage lean — encodedId + credentials du créateur.
         // name/image ne sont plus stockés : l'affichage vit sur l'hydrate batch (POST /v3/trips/batch).
-        await addStorageTrip.mutateAsync({
-            _id: result.encodedId,
-            user: result.credentials._id,
-            token: result.credentials.token
-        });
+        // Si l'écriture locale échoue, le voyage existe côté serveur mais ses
+        // credentials ne sont persistés nulle part : on le signale explicitement
+        // sans inviter à retenter la CRÉATION (ce qui créerait un doublon) —
+        // c'est l'écriture locale qu'il faudrait rejouer.
+        try {
+            await addStorageTrip.mutateAsync({
+                _id: result.encodedId,
+                user: result.credentials._id,
+                token: result.credentials.token
+            });
+        } catch (err) {
+            console.error("Création voyage : écriture locale impossible", err instanceof Error ? err.message : String(err));
+            Toast.error("Voyage créé, mais impossible de l'enregistrer sur cet appareil.");
+            return;
+        }
         router.dismissTo({
             pathname: "/[id]/(tabs)",
             params: {
@@ -93,7 +113,7 @@ export default function NewTripUsers() {
                         <Button variant="contained"
                             title="Créer le voyage"
                             onPress={handleSubmit(onSubmit)}
-                            isLoading={postTrip.isPending}>
+                            isLoading={postTrip.isPending || addStorageTrip.isPending}>
                         </Button>
                     </View>
                 </KeyboardAvoidingView>
