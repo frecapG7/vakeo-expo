@@ -22,6 +22,10 @@ export default function UsernameSetting() {
     });
 
     const onSubmit = async (data: { name: string }) => {
+        // Garde défensive : le bouton est désactivé tant que le seat n'est pas
+        // résolu, mais on ne construit jamais une mutation sur /users/undefined.
+        if (!user)
+            return;
         await updateUser.mutateAsync({
             ...user,
             name: data.name
@@ -44,6 +48,7 @@ export default function UsernameSetting() {
                 <Animated.View entering={FadeIn.delay(100)}>
                     <Button
                         isLoading={updateUser.isPending}
+                        disabled={!user}
                         onPress={handleSubmit(onSubmit)}
                         variant="contained"
                         title="Enregistrer"
