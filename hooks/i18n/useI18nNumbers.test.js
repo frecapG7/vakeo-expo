@@ -17,9 +17,13 @@ describe("Validate formatPercent", () => {
 
         const { formatPercent } = useI18nNumbers();
 
-        // expect(formatPercent(0.25)).toBe("25 %");
-        // expect(formatPercent(0.856)).toBe("85,6 %");
-        // expect(formatPercent(0.153)).toBe("15 %");
+        // L'espace avant % est posé par Intl (insécable) : on assert le
+        // contenu chiffré, pas l'espace. NB : 0.153 formate en "15,3 %"
+        // (maximumFractionDigits: 2), pas "15 %".
+        expect(formatPercent(0.25)).toContain("25");
+        expect(formatPercent(0.856)).toContain("85,6");
+        expect(formatPercent(0.153)).toContain("15,3");
+        expect(formatPercent(0)).toBe("0 %");
 
     })
 

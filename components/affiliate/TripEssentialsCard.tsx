@@ -65,6 +65,9 @@ export const TripEssentialsCard = () => {
                     <Pressable
                         key={merchant.domain}
                         onPress={() => open(merchantTrackedUrl(merchant, "dashboard"))}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${merchant.label} — ${merchant.tagline}`}
+                        accessibilityHint="Ouvre le site partenaire dans le navigateur"
                         className={`flex-row items-center gap-3 p-3 active:bg-mist dark:active:bg-white/5 ${index > 0 ? "border-t border-mist dark:border-white/10" : ""}`}
                     >
                         <View className="bg-amber/30 dark:bg-amber/20 p-2.5 rounded-lg">
