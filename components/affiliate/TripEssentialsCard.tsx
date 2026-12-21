@@ -49,7 +49,7 @@ export const TripEssentialsCard = () => {
     };
 
     return (
-        <View className="mx-4 mt-6 mb-6">
+        <View className="mx-4 mb-5">
             <View className="flex-row items-center justify-between gap-2 mb-2">
                 <Text className="text-lg font-bold text-night dark:text-white">
                     À prévoir

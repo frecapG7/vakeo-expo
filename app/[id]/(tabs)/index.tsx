@@ -238,7 +238,7 @@ export default function ItemDetails() {
                     </Button>
                 </View>
             )}
-            <View className="gap-2">
+            <View className="gap-2 mb-5">
                 <View className="flex-row gap-3 mx-4">
                     <StatCard
                         icon="cart"
