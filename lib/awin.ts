@@ -160,19 +160,14 @@ export const merchantTrackedUrl = (merchant: AffiliateMerchant, surface: Affilia
     resolveAffiliateUrl(merchant.url, surface);
 
 /**
- * Sens inverse de resolveAffiliateUrl : ramène un lien tracké Awin à son URL
- * canonique (paramètre `ued`). C'est le point d'assainissement unique — les
- * formulaires de liens l'utilisent avant preview et persistance pour qu'aucun
- * lien tracké (awinaffid inclus) ne soit stocké, partagé aux participants ou
- * soumis au scraper /link-preview.
- *
- * Fail-open comme le résolveur : hostname non Awin, `ued` absent, décodage ou
- * destination invalides → l'URL d'origine est retournée inchangée. Le `ued`
+ * Dépile UN wrapper Awin valide : ramène un lien tracké à sa destination
+ * (paramètre `ued`). Fail-open : hostname non Awin, `ued` absent, décodage ou
+ * destination invalides → l'URL d'entrée est retournée inchangée. Le `ued`
  * est extrait par regex puis décodé une seule fois (decodeURIComponent), en
  * miroir exact de l'encodage de buildAwinUrl — URLSearchParams ne doit pas
  * intervenir (son parsing RN traite `+` comme un espace).
  */
-export const canonicalizeAffiliateUrl = (url: string): string => {
+const unwrapAwinWrapper = (url: string): string => {
     try {
         const parsed = new URL(url);
         if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
@@ -190,4 +185,32 @@ export const canonicalizeAffiliateUrl = (url: string): string => {
     } catch {
         return url;
     }
+};
+
+/** Borne de dépilement : chaque tour retire un wrapper, l'imbrication réelle
+ *  est de 1 ou 2 niveaux ; la borne évite tout emballement pathologique. */
+const MAX_UNWRAP_DEPTH = 5;
+
+/**
+ * Sens inverse de resolveAffiliateUrl : ramène un lien tracké Awin à son URL
+ * canonique. C'est le point d'assainissement unique — les formulaires de liens
+ * l'utilisent avant preview et persistance pour qu'aucun lien tracké
+ * (awinaffid inclus) ne soit stocké, partagé aux participants ou soumis au
+ * scraper /link-preview.
+ *
+ * Un lien tracké peut en envelopper un autre : chaque wrapper valide est
+ * dépilé jusqu'à l'URL marchand finale, qui est laissée inchangée. Les appels
+ * répétés aboutissent ainsi toujours à la même URL (canonisation idempotente) —
+ * le formulaire et le hook de preview ne divergent plus sur un lien imbriqué,
+ * et le fallback de preview persiste l'URL demandée au scraper.
+ */
+export const canonicalizeAffiliateUrl = (url: string): string => {
+    let current = url;
+    for (let depth = 0; depth < MAX_UNWRAP_DEPTH; depth++) {
+        const unwrapped = unwrapAwinWrapper(current);
+        if (unwrapped === current)
+            break;
+        current = unwrapped;
+    }
+    return current;
 };
