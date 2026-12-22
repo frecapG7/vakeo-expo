@@ -77,7 +77,7 @@ export const TripEssentialsCard = () => {
                             <Text className="text-base font-medium text-night dark:text-white" numberOfLines={1}>
                                 {merchant.label}
                             </Text>
-                            <Text className="text-sm text-night/50 dark:text-white/50" numberOfLines={1}>
+                            <Text className="text-sm text-night/60 dark:text-white/60" numberOfLines={1}>
                                 {merchant.tagline}
                             </Text>
                         </View>

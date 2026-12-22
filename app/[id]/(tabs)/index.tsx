@@ -52,6 +52,9 @@ export default function ItemDetails() {
     const otherUsers = me ? trip?.users?.filter(u => u._id !== me._id) || [] : [];
     const displayUsers = otherUsers.slice(0, 5);
     const hasMore = otherUsers.length > 5;
+    // Heuristique ~2 lignes en text-sm sur la largeur d'un téléphone : en dessous,
+    // la description tient sans toggle « Plus » (à ajuster si le rendu dérive).
+    const DESCRIPTION_EXPAND_THRESHOLD = 120;
     const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
     const insets = useSafeAreaInsets();
@@ -160,11 +163,13 @@ export default function ItemDetails() {
                             >
                                 {trip.description}
                             </Text>
-                            <Pressable onPress={() => setDescriptionExpanded(!descriptionExpanded)}>
-                                <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                                    {descriptionExpanded ? "Moins" : "Plus"}
-                                </Text>
-                            </Pressable>
+                            {trip.description.length > DESCRIPTION_EXPAND_THRESHOLD && (
+                                <Pressable onPress={() => setDescriptionExpanded(!descriptionExpanded)}>
+                                    <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                                        {descriptionExpanded ? "Moins" : "Plus"}
+                                    </Text>
+                                </Pressable>
+                            )}
                         </>
                     )}
                 </View>

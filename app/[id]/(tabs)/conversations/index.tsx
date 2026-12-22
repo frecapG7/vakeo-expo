@@ -58,7 +58,7 @@ export default function TripConversations() {
                         </View>
                         {showUnread && (
                             <View className="bg-amber-deep rounded-full w-6 h-6 justify-center items-center min-w-[24px]">
-                                <Text className="font-bold text-white text-xs">
+                                <Text className="font-bold text-ink text-xs">
                                     {item.unreadCount > 9 ? '9+' : item.unreadCount}
                                 </Text>
                             </View>

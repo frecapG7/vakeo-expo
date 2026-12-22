@@ -22,6 +22,9 @@ type ViewToggleProps = {
 export const ViewToggle = ({ mode, onChange }: ViewToggleProps) => {
     const isDark = useColorScheme() === "dark";
     const inactiveColor = isDark ? "#F6F8FD" : "#16265C";
+    // Pattern maison « texte sombre sur fond ambre » (NOTES, calendriers) :
+    // blanc sur ambre-deep = 2,5:1, ink sur ambre-deep = ~6,5:1.
+    const activeColor = "#101736";
 
     const thumbStyle = useAnimatedStyle(() => ({
         transform: [{ translateX: withSpring(mode === "calendar" ? SEGMENT_WIDTH : 0, { damping: 18, stiffness: 220 }) }],
@@ -42,7 +45,7 @@ export const ViewToggle = ({ mode, onChange }: ViewToggleProps) => {
                 accessibilityState={{ selected: mode === "list" }}
                 onPress={() => onChange("list")}
             >
-                <IconSymbol name="list.dash" size={18} color={mode === "list" ? "#FFFFFF" : inactiveColor} />
+                <IconSymbol name="list.dash" size={18} color={mode === "list" ? activeColor : inactiveColor} />
             </Pressable>
             <Pressable
                 style={{ width: SEGMENT_WIDTH }}
@@ -52,7 +55,7 @@ export const ViewToggle = ({ mode, onChange }: ViewToggleProps) => {
                 accessibilityState={{ selected: mode === "calendar" }}
                 onPress={() => onChange("calendar")}
             >
-                <IconSymbol name="calendar" size={18} color={mode === "calendar" ? "#FFFFFF" : inactiveColor} />
+                <IconSymbol name="calendar" size={18} color={mode === "calendar" ? activeColor : inactiveColor} />
             </Pressable>
         </View>
     );

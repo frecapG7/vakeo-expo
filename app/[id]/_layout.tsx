@@ -158,7 +158,9 @@ export default function TripDetailsLayout() {
         <TripContext.Provider value={contextValue}>
             <Stack screenOptions={{
                 headerShown: true,
-                headerBackTitle: "Annuler",
+                // Pas de headerBackTitle global : iOS affiche par défaut le titre
+                // de l'écran précédent (convention native), « Annuler » partout
+                // était trompeur sur les retours vers dates/lieu/étapes.
                 ...glass
             }}>
                 <Stack.Screen name="(tabs)" options={{
@@ -188,13 +190,13 @@ export default function TripDetailsLayout() {
 
                 <Stack.Screen name="share"
                     options={{
-                        title: "",
+                        title: "Partager",
                     }}
                 />
                 <Stack.Screen name="chat"
                     options={{
                         headerBackTitle: "",
-                        title: "General",
+                        title: "Discussion générale",
                         headerRight: () => me && (
                             <Pressable onPress={() => router.navigate('./settings')}>
                                 <Avatar
