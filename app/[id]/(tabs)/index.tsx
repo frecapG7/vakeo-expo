@@ -52,10 +52,19 @@ export default function ItemDetails() {
     const otherUsers = me ? trip?.users?.filter(u => u._id !== me._id) || [] : [];
     const displayUsers = otherUsers.slice(0, 5);
     const hasMore = otherUsers.length > 5;
-    // Heuristique ~2 lignes en text-sm sur la largeur d'un téléphone : en dessous,
-    // la description tient sans toggle « Plus » (à ajuster si le rendu dérive).
-    const DESCRIPTION_EXPAND_THRESHOLD = 120;
+    // Le toggle « Plus » repose sur les lignes réellement rendues (onTextLayout)
+    // et non sur une estimation en caractères : une description courte mais
+    // multiligne (« A\nB\nC ») dépasse aussi la limite de 2 lignes. Le compte
+    // n'est fiable que sur un rendu en entier (avec numberOfLines, il varie
+    // selon la plateforme) — d'où le rendu initial non tronqué ci-dessous.
+    // La mesure est indexée par le texte : une description modifiée est re-mesurée.
+    const DESCRIPTION_COLLAPSED_LINES = 2;
     const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+    const [descriptionMeasure, setDescriptionMeasure] = useState<{ text: string; lines: number } | null>(null);
+    const description = trip?.description;
+    const descriptionLineCount = descriptionMeasure && descriptionMeasure.text === description
+        ? descriptionMeasure.lines
+        : 0;
 
     const insets = useSafeAreaInsets();
     const bottomPadding = Platform.OS === 'ios' ? insets.bottom : 0;
@@ -154,16 +163,21 @@ export default function ItemDetails() {
                             <IconSymbol name="chevron.right" size={20} color="#9CA3AF" />
                         </View>
                     </Button>
-                    {trip?.description && (
+                    {description && (
                         <>
                             <Text
-                                numberOfLines={descriptionExpanded ? undefined : 2}
+                                numberOfLines={descriptionExpanded || descriptionLineCount === 0 ? undefined : DESCRIPTION_COLLAPSED_LINES}
                                 ellipsizeMode="tail"
                                 className="text-gray-600 dark:text-gray-300 text-sm mt-2"
+                                onTextLayout={(e) => {
+                                    // Ne mesurer que lorsque le texte est rendu en entier.
+                                    if (descriptionExpanded || descriptionLineCount === 0)
+                                        setDescriptionMeasure({ text: description, lines: e.nativeEvent.lines.length });
+                                }}
                             >
-                                {trip.description}
+                                {description}
                             </Text>
-                            {trip.description.length > DESCRIPTION_EXPAND_THRESHOLD && (
+                            {descriptionLineCount > DESCRIPTION_COLLAPSED_LINES && (
                                 <Pressable onPress={() => setDescriptionExpanded(!descriptionExpanded)}>
                                     <Text className="text-sm text-gray-500 dark:text-gray-400 mt-1">
                                         {descriptionExpanded ? "Moins" : "Plus"}
