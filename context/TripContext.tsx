@@ -9,8 +9,12 @@ import { createContext, useContext } from "react";
  * - "ready" : trip résolu, les écrans [id]/* sont utilisables.
  * - "forbidden" : lecture privée refusée (403, pas de token valide) — le layout
  *   rend son écran d'état au lieu de la Stack, les écrans ne montent pas.
+ * - "error" : erreur non-403 (réseau, 5xx…) — le layout rend son écran d'état
+ *   avec bouton « Réessayer » au lieu de la Stack, les écrans ne montent pas.
+ *
+ * `trip` n'est garanti défini que si `status === "ready"`.
  */
-export type TripStatus = "loading" | "ready" | "forbidden";
+export type TripStatus = "loading" | "ready" | "forbidden" | "error";
 
 /**
  * Trip actif, fourni par `app/[id]/_layout.tsx` à tous les écrans `[id]/*`.
