@@ -188,7 +188,9 @@ const unwrapAwinWrapper = (url: string): string => {
 };
 
 /** Borne de dépilement : chaque tour retire un wrapper, l'imbrication réelle
- *  est de 1 ou 2 niveaux ; la borne évite tout emballement pathologique. */
+ *  est de 1 ou 2 niveaux ; la borne évite tout emballement pathologique
+ *  (imbrication profonde ou cycle de wrappers). Au-delà, la canonisation
+ *  fail closed — cf. canonicalizeAffiliateUrl. */
 const MAX_UNWRAP_DEPTH = 5;
 
 /**
@@ -203,14 +205,25 @@ const MAX_UNWRAP_DEPTH = 5;
  * répétés aboutissent ainsi toujours à la même URL (canonisation idempotente) —
  * le formulaire et le hook de preview ne divergent plus sur un lien imbriqué,
  * et le fallback de preview persiste l'URL demandée au scraper.
+ *
+ * Idempotence garantie pour TOUTE entrée : si la borne est atteinte sans
+ * point fixe (imbrication plus profonde que MAX_UNWRAP_DEPTH, ou cycle de
+ * wrappers), la fonction fail closed et rend l'URL d'origine inchangée —
+ * f(f(x)) === f(x) y compris sur ces entrées pathologiques, bornée par la
+ * boucle. Une imbrication de exactement MAX_UNWRAP_DEPTH niveaux dépile
+ * toujours complètement.
  */
 export const canonicalizeAffiliateUrl = (url: string): string => {
     let current = url;
     for (let depth = 0; depth < MAX_UNWRAP_DEPTH; depth++) {
         const unwrapped = unwrapAwinWrapper(current);
         if (unwrapped === current)
-            break;
+            return current;
         current = unwrapped;
     }
-    return current;
+    // Borne atteinte : si l'URL est encore dépilable, l'imbrication dépasse
+    // la borne (ou cycle) — fail closed, entrée rendue inchangée pour
+    // préserver l'idempotence. Sinon le point fixe est atteint pile à la
+    // borne : l'URL finale est rendue.
+    return unwrapAwinWrapper(current) === current ? current : url;
 };
