@@ -41,9 +41,10 @@ export const useGetLinks = (tripId: string) => {
 const postLink = async (tripId: string, data: Omit<Link, '_id'>): Promise<Link> => {
   // Point d'assainissement unique : l'URL part en persistance sous sa forme
   // canonique, jamais trackée (Awin) — quel que soit l'écran appelant.
+  // Garde typeof alignée sur useTripStop/usePolls (revue indépendante).
   const response = await axios.post(v3Path(`/trips/${tripId}/links`), {
     ...data,
-    url: canonicalizeAffiliateUrl(data.url)
+    ...(typeof data.url === "string" ? { url: canonicalizeAffiliateUrl(data.url) } : {})
   });
   return response.data;
 }

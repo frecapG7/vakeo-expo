@@ -24,7 +24,7 @@ describe("Validate formatPercent", () => {
         // "15,3 %" (maximumFractionDigits: 2), pas "15 %". Les cas 0 et
         // null tombent sur le fallback "0 %" codé en dur dans
         // useI18nNumbers (garde !value) — hors Intl.
-        const normalized = (s) => s.replace(",", ".");
+        const normalized = (s) => s.replaceAll(",", ".");
         expect(formatPercent(0.25)).toContain("25");
         expect(normalized(formatPercent(0.856))).toContain("85.6");
         expect(normalized(formatPercent(0.153))).toContain("15.3");

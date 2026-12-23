@@ -1,7 +1,7 @@
 import { v3Path } from "@/lib/api-v3";
 import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
-import { Link, TripStop } from "@/types/models";
+import { type Link, TripStop } from "@/types/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 

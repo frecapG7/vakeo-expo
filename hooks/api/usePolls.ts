@@ -47,11 +47,14 @@ const postPoll = async (tripId: any, data: PollInput): Promise<Poll> => {
 
     // L'absence de la clé est préservée : `options` n'est présent dans le
     // payload que si l'appelant l'a fourni — un [] explicite pourrait être
-    // lu par le serveur comme une instruction de remplacement.
+    // lu par le serveur comme une instruction de remplacement. Garde
+    // Array.isArray : écarte aussi null et les non-tableaux. Défensif :
+    // l'interface déclare options requis et les appelants typés le
+    // fournissent toujours (revue indépendante, constat Mineur).
     const { options, ...rest } = data;
     const response = await axios.post(v3Path(`/trips/${tripId}/polls`), {
         ...rest,
-        ...(options !== undefined ? { options: sanitizeOptionUrls(options) } : {})
+        ...(Array.isArray(options) ? { options: sanitizeOptionUrls(options) } : {})
     });
     return response.data;
 }
@@ -77,11 +80,14 @@ const updatePoll = async (tripId: string, pollId: string, data: UpdatePollPayloa
     // Les autres champs passent avec la requête (aucun droppé) et l'absence
     // de la clé est préservée : `newOptions` n'est présent que si l'appelant
     // l'a fourni — un [] explicite pourrait être lu par le serveur comme une
-    // instruction de remplacement.
+    // instruction de remplacement. Garde Array.isArray : écarte aussi null
+    // et les non-tableaux. Défensif : l'interface déclare newOptions requis
+    // et l'appelant typé le fournit toujours (revue indépendante, constat
+    // Mineur).
     const { newOptions, ...rest } = data;
     const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), {
         ...rest,
-        ...(newOptions !== undefined ? { newOptions: sanitizeOptionUrls(newOptions) } : {})
+        ...(Array.isArray(newOptions) ? { newOptions: sanitizeOptionUrls(newOptions) } : {})
     });
     return response.data;
 }
