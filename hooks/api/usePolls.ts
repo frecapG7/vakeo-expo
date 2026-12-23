@@ -36,19 +36,22 @@ export interface PollInput {
 // d'écriture (création ou ajout d'option, tout type de sondage), une url
 // textuelle part en persistance sous sa forme canonique — jamais trackée
 // (Awin). Une url absente ou non textuelle reste absente : pas de coercition
-// en chaîne vide, les deux voies d'écriture restent cohérentes. Tolère un
-// tableau absent (payload partiel) plutôt que de lever sur .map.
-const sanitizeOptionUrls = (options?: any[]): any[] =>
-    (options ?? []).map(option => ({
+// en chaîne vide, les deux voies d'écriture restent cohérentes.
+const sanitizeOptionUrls = (options: any[]): any[] =>
+    options.map(option => ({
         ...option,
         ...(option && typeof option.url === "string" ? { url: canonicalizeAffiliateUrl(option.url) } : {})
     }));
 
 const postPoll = async (tripId: any, data: PollInput): Promise<Poll> => {
 
+    // L'absence de la clé est préservée : `options` n'est présent dans le
+    // payload que si l'appelant l'a fourni — un [] explicite pourrait être
+    // lu par le serveur comme une instruction de remplacement.
+    const { options, ...rest } = data;
     const response = await axios.post(v3Path(`/trips/${tripId}/polls`), {
-        ...data,
-        options: sanitizeOptionUrls(data.options)
+        ...rest,
+        ...(options !== undefined ? { options: sanitizeOptionUrls(options) } : {})
     });
     return response.data;
 }
@@ -71,11 +74,14 @@ interface UpdatePollPayload {
 }
 
 const updatePoll = async (tripId: string, pollId: string, data: UpdatePollPayload): Promise<Poll> => {
-    // ...data préservé comme dans postPoll : tout champ qu'un appelant passe
-    // (au-delà de newOptions) part avec la requête, aucun n'est droppé.
+    // Les autres champs passent avec la requête (aucun droppé) et l'absence
+    // de la clé est préservée : `newOptions` n'est présent que si l'appelant
+    // l'a fourni — un [] explicite pourrait être lu par le serveur comme une
+    // instruction de remplacement.
+    const { newOptions, ...rest } = data;
     const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), {
-        ...data,
-        newOptions: sanitizeOptionUrls(data.newOptions)
+        ...rest,
+        ...(newOptions !== undefined ? { newOptions: sanitizeOptionUrls(newOptions) } : {})
     });
     return response.data;
 }
