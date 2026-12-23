@@ -8,7 +8,6 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import styles from "@/constants/Styles";
 import { useTrip } from "@/context/TripContext";
 import { usePostPoll, type PollInput } from "@/hooks/api/usePolls";
-import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 
@@ -54,15 +53,12 @@ export default function NewPoll() {
     const router = useRouter();
 
     const onSubmit = async (data: PollInput) => {
-        // Assainissement : les URLs d'options partent en persistance sous leur
-        // forme canonique, jamais trackée (Awin) — y compris quand la preview
-        // a échoué et que le champ a gardé le texte collé brut.
+        // L'assainissement des URLs d'options (forme canonique, jamais trackée
+        // Awin — y compris quand la preview a échoué et que le champ a gardé le
+        // texte collé brut) est garanti par le hook de mutation, point unique :
+        // cf. sanitizeOptionUrls dans hooks/api/usePolls.
         const result = await postPoll.mutateAsync({
             ...data,
-            options: data.options.map(option => ({
-                ...option,
-                ...(typeof option.url === "string" ? { url: canonicalizeAffiliateUrl(option.url) } : {})
-            })),
             ...(stop && { stop })
         });
         router.dismissTo({

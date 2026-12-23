@@ -1,4 +1,5 @@
 import { v3Path } from "@/lib/api-v3";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
 import { Poll, PollOption, PollType } from "@/types/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,9 +32,23 @@ export interface PollInput {
     stop?: string;
 }
 
+// Point d'assainissement unique des URLs d'options : quelle que soit la voie
+// d'écriture (création ou ajout d'option, tout type de sondage), une url
+// textuelle part en persistance sous sa forme canonique — jamais trackée
+// (Awin). Une url absente ou non textuelle reste absente : pas de coercition
+// en chaîne vide, les deux voies d'écriture restent cohérentes.
+const sanitizeOptionUrls = (options: any[]): any[] =>
+    options.map(option => ({
+        ...option,
+        ...(option && typeof option.url === "string" ? { url: canonicalizeAffiliateUrl(option.url) } : {})
+    }));
+
 const postPoll = async (tripId: any, data: PollInput): Promise<Poll> => {
 
-    const response = await axios.post(v3Path(`/trips/${tripId}/polls`), data);
+    const response = await axios.post(v3Path(`/trips/${tripId}/polls`), {
+        ...data,
+        options: sanitizeOptionUrls(data.options)
+    });
     return response.data;
 }
 
@@ -55,7 +70,9 @@ interface UpdatePollPayload {
 }
 
 const updatePoll = async (tripId: string, pollId: string, data: UpdatePollPayload): Promise<Poll> => {
-    const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), data);
+    const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), {
+        newOptions: sanitizeOptionUrls(data.newOptions)
+    });
     return response.data;
 }
 
