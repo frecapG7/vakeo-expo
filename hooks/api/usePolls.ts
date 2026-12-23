@@ -36,9 +36,10 @@ export interface PollInput {
 // d'écriture (création ou ajout d'option, tout type de sondage), une url
 // textuelle part en persistance sous sa forme canonique — jamais trackée
 // (Awin). Une url absente ou non textuelle reste absente : pas de coercition
-// en chaîne vide, les deux voies d'écriture restent cohérentes.
-const sanitizeOptionUrls = (options: any[]): any[] =>
-    options.map(option => ({
+// en chaîne vide, les deux voies d'écriture restent cohérentes. Tolère un
+// tableau absent (payload partiel) plutôt que de lever sur .map.
+const sanitizeOptionUrls = (options?: any[]): any[] =>
+    (options ?? []).map(option => ({
         ...option,
         ...(option && typeof option.url === "string" ? { url: canonicalizeAffiliateUrl(option.url) } : {})
     }));
@@ -70,7 +71,10 @@ interface UpdatePollPayload {
 }
 
 const updatePoll = async (tripId: string, pollId: string, data: UpdatePollPayload): Promise<Poll> => {
+    // ...data préservé comme dans postPoll : tout champ qu'un appelant passe
+    // (au-delà de newOptions) part avec la requête, aucun n'est droppé.
     const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), {
+        ...data,
         newOptions: sanitizeOptionUrls(data.newOptions)
     });
     return response.data;
