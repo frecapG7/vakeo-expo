@@ -1,6 +1,7 @@
 import { v3Path } from "@/lib/api-v3";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
-import { TripStop } from "@/types/models";
+import { Link, TripStop } from "@/types/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 
@@ -18,8 +19,19 @@ export const useGetTripStops = (id: any) => {
 }
 
 
+// L'hébergement embarqué dans un stop suit la même règle que les liens :
+// son URL part en persistance sous sa forme canonique, jamais trackée
+// (Awin) — assainie ici, point d'écriture unique du chemin embed.
+const sanitizeAccommodation = (accommodation: Link): Link => ({
+    ...accommodation,
+    ...(typeof accommodation.url === "string" ? { url: canonicalizeAffiliateUrl(accommodation.url) } : {})
+});
+
 const postTripStop = async (id: any, data: Omit<TripStop, '_id' | 'polls' | 'createdBy' | 'modifiedBy'>): Promise<TripStop> => {
-    const response = await axios.post(v3Path(`/trips/${id}/stops`), data);
+    const response = await axios.post(v3Path(`/trips/${id}/stops`), {
+        ...data,
+        ...(data.accommodation ? { accommodation: sanitizeAccommodation(data.accommodation) } : {})
+    });
     return response.data;
 }
 
@@ -34,7 +46,10 @@ export const usePostTripStop = (id: any) => {
 
 
 const putTripStop = async (id: any, data:  Omit<TripStop, 'polls' | 'createdBy' | 'modifiedBy'>): Promise<TripStop> => {
-    const response = await axios.put(v3Path(`/trips/${id}/stops/${data._id}`), data);
+    const response = await axios.put(v3Path(`/trips/${id}/stops/${data._id}`), {
+        ...data,
+        ...(data.accommodation ? { accommodation: sanitizeAccommodation(data.accommodation) } : {})
+    });
     return response.data;
 }
 

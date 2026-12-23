@@ -2,7 +2,6 @@ import LinkForm, { type LinkFormValues } from "@/components/links/LinkForm";
 import { Button } from "@/components/ui/Button";
 import { useTrip } from "@/context/TripContext";
 import { usePostLink } from "@/hooks/api/useLinks";
-import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import { useRouter } from "expo-router";
 import { useForm } from "react-hook-form";
 import { View } from "react-native";
@@ -20,9 +19,9 @@ export default function NewLink() {
     const postLink = usePostLink(trip?._id);
 
     const onSubmit = async (data: LinkFormValues) => {
-        // Assainissement : l'URL stockée est canonique, jamais un lien tracké
-        // (sinon l'awinaffid serait diffusé à tous les participants via la copie).
-        await postLink.mutateAsync({ ...data, url: canonicalizeAffiliateUrl(data.url) });
+        // L'assainissement de l'URL (forme canonique, jamais trackée Awin)
+        // est garanti par la mutation — point unique, cf. hooks/api/useLinks.
+        await postLink.mutateAsync(data);
         router.dismissTo({
             pathname: "/[id]/links",
             params: {

@@ -1,4 +1,5 @@
 import { v3Path } from "@/lib/api-v3";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
 import type { Link } from "@/types/models";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -38,7 +39,12 @@ export const useGetLinks = (tripId: string) => {
 
 
 const postLink = async (tripId: string, data: Omit<Link, '_id'>): Promise<Link> => {
-  const response = await axios.post(v3Path(`/trips/${tripId}/links`), data);
+  // Point d'assainissement unique : l'URL part en persistance sous sa forme
+  // canonique, jamais trackée (Awin) — quel que soit l'écran appelant.
+  const response = await axios.post(v3Path(`/trips/${tripId}/links`), {
+    ...data,
+    url: canonicalizeAffiliateUrl(data.url)
+  });
   return response.data;
 }
 
