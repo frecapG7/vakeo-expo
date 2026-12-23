@@ -127,7 +127,7 @@ export default function TokenRedirectionPage() {
             // Seat pris, plus de place… : toast déjà porté par l'interceptor.
             // Message seul, jamais l'objet Axios complet : il embarque
             // config.headers["x-user-token"] et config.data.joinToken.
-            console.warn("Join : échec", err instanceof Error ? err.message : String(err));
+            console.warn("Trip join failed", err instanceof Error ? err.message : String(err));
         }
     };
 

@@ -35,12 +35,12 @@ export const getStorageTrips = (): StorageTrip[] => {
                 const parsed: unknown = JSON.parse(value);
                 if (!isStorageTrip(parsed)) {
                     // Jamais la valeur brute en log hors dev : elle contient le seat token.
-                    console.warn("Stockage : enregistrement trips.* invalide ignoré", ...(__DEV__ ? [value] : []));
+                    console.warn("Storage: invalid trips.* record ignored", ...(__DEV__ ? [value] : []));
                     return [];
                 }
                 return [parsed];
             }catch(err){
-                 console.warn("Stockage : trip corrompu ignoré", ...(__DEV__ ? [err] : []));
+                 console.warn("Storage: corrupted trip ignored", ...(__DEV__ ? [err] : []));
                 return [];
             }
         });

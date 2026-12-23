@@ -140,7 +140,7 @@ export const HousingOptionsForm = ({ control }: { control: any }) => {
         } catch {
             // Toast déjà porté par l'interceptor axios — ici, ne pas laisser la
             // promesse rejeter sans gestion ni perdre l'état de chargement.
-            console.warn("Preview : échec");
+            console.warn("Link preview failed");
         } finally {
             setLoadingIndex(null);
         }

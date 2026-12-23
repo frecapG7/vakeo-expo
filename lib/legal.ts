@@ -20,7 +20,7 @@ const FALLBACK_BASE_URL = "https://allinapp.fr";
 const configured = (Constants.expoConfig?.extra as { legalUrl?: string } | undefined)?.legalUrl;
 
 if (!configured)
-    console.error("lib/legal : extra.legalUrl absent d'app.config.js — repli sur l'URL de production");
+    console.error("lib/legal: extra.legalUrl missing from app.config.js — falling back to production URL");
 
 const BASE_URL = (configured ?? FALLBACK_BASE_URL).replace(/\/$/, "");
 
@@ -61,14 +61,14 @@ export const openLegal = async (document: LegalDocument): Promise<void> => {
     try {
         await WebBrowser.openBrowserAsync(url);
     } catch (err) {
-        console.error("Document légal : échec du navigateur in-app, repli Linking", err);
+        console.error("Legal document: in-app browser failed, falling back to Linking", err);
         // Le repli ne doit jamais rejeter : un onPress qui rejette laisse une
         // promesse non gérée, et l'utilisateur ne saurait pas que rien ne s'est
         // ouvert alors qu'il doit lire le texte pour consentir.
         try {
             await Linking.openURL(url);
         } catch (fallbackErr) {
-            console.error("Document légal : impossible d'ouvrir le document", fallbackErr, url);
+            console.error("Legal document: unable to open document", fallbackErr, url);
         }
     }
 };

@@ -81,7 +81,7 @@ export default function TripSettings() {
             // local que le serveur ignore, sinon la carte disparaîtrait au prochain
             // montage sans que rien n'ait été déclaré. Le toast vient de l'interceptor.
             revokeConsent("restrictions");
-            console.error("Consentement restrictions : échec de l'enregistrement sur le siège", err);
+            console.error("Restrictions consent: failed to save on the seat", err);
             return;
         }
         setPendingConsent(false);
