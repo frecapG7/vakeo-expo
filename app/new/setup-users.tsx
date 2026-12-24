@@ -23,10 +23,11 @@ export default function NewTripUsers() {
     const addStorageTrip = useAddStorageTrip();
     const postTrip = usePostTrip();
 
-    // Credentials du voyage déjà créé côté serveur : conservés en mémoire pour
-    // qu'un retry après échec de l'écriture locale ne rejoue QUE celle-ci —
-    // relancer postTrip créerait un doublon serveur.
-    const [createdTrip, setCreatedTrip] = useState<PostTripResponse | null>(null);
+    // Credentials et payload du voyage déjà créé côté serveur : conservés en mémoire
+    // pour qu'un retry après échec de l'écriture locale ne rejoue QUE celle-ci —
+    // relancer postTrip créerait un doublon serveur. Le payload détecte aussi les
+    // modifications du formulaire après la création.
+    const [createdTrip, setCreatedTrip] = useState<{ response: PostTripResponse, payload: string } | null>(null);
 
     const router = useRouter();
     // Conteneur mesuré : sa position absolue est le décalage à donner au clavier.
@@ -48,7 +49,13 @@ export default function NewTripUsers() {
         // Si le voyage existe déjà côté serveur (retry après échec de l'écriture
         // locale), on ne rejoue que l'écriture locale avec les credentials conservés
         // en mémoire : relancer postTrip créerait un doublon.
-        let result = createdTrip;
+        const payload = JSON.stringify(data) ?? "";
+        if (createdTrip && createdTrip.payload !== payload) {
+            Toast.error("Le voyage a déjà été créé avec les informations précédentes. Annule tes modifications pour réessayer l'enregistrement.");
+            return;
+        }
+
+        let result = createdTrip?.response ?? null;
         if (!result) {
             try {
                 result = await postTrip.mutateAsync({
@@ -59,7 +66,7 @@ export default function NewTripUsers() {
                 console.warn("Trip creation: server request failed", err instanceof Error ? err.message : String(err));
                 return;
             }
-            setCreatedTrip(result);
+            setCreatedTrip({ response: result, payload });
         }
 
         // v3 : stockage lean — encodedId + credentials du créateur.
