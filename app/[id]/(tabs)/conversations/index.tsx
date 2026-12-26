@@ -26,6 +26,10 @@ export default function TripConversations() {
     const renderConversation = ({ item }: { item: Conversation }) => {
         const lastMessageUser = item.lastMessageUser;
         const showUnread = item.unreadCount > 0;
+        // L'API renvoie « General » pour la conversation générale (conversationId
+        // null, messages sans événement) : on affiche le libellé du renommage posé
+        // par le layout. Les conversations d'événement gardent leur titre.
+        const title = item.conversationId ? item.title : "Discussion générale";
 
         return (
             <Pressable className="flex-row items-center gap-3 p-3 active:opacity-70"
@@ -33,7 +37,7 @@ export default function TripConversations() {
                     pathname: "/[id]/chat",
                     params: {
                         id: trip?._id,
-                        title: item.title,
+                        title,
                         ...(item.conversationId && { eventId: item?.conversationId })
                     }
                 })}>
@@ -50,7 +54,7 @@ export default function TripConversations() {
                                 className="font-semibold text-base text-night dark:text-white flex-shrink"
                                 numberOfLines={1}
                             >
-                                {item.title}
+                                {title}
                             </Text>
                             <Text className="text-xs text-gray-500 dark:text-gray-400">
                                 {formatDuration(item.lastMessageDate)}
@@ -58,7 +62,7 @@ export default function TripConversations() {
                         </View>
                         {showUnread && (
                             <View className="bg-amber-deep rounded-full w-6 h-6 justify-center items-center min-w-[24px]">
-                                <Text className="font-bold text-white text-xs">
+                                <Text className="font-bold text-ink text-xs">
                                     {item.unreadCount > 9 ? '9+' : item.unreadCount}
                                 </Text>
                             </View>
@@ -110,7 +114,7 @@ export default function TripConversations() {
                     isLoading={isFetching}
                     onNewConversation={() => router.push({
                         pathname: "/[id]/chat",
-                        params: { id: trip?._id, title: "General" }
+                        params: { id: trip?._id, title: "Discussion générale" }
                     })}
                 />
             )}

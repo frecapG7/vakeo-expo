@@ -29,8 +29,9 @@ export const TripsEmptyState = ({ isLoading, isError, onRetry, onCreate, onJoin 
     if (isLoading)
         content = (
             <View className="gap-5 w-full">
-                <Skeleton height={256} />
-                <Skeleton height={256} />
+                {/* 208 px = h-52 des cartes voyage de la home : pas de saut au chargement */}
+                <Skeleton height={208} />
+                <Skeleton height={208} />
             </View>
         );
 

@@ -134,6 +134,7 @@ export default function HomePage() {
     <Screen style={{ flex: 1 }}>
       <BlurTargetView ref={sheetBlurTarget} style={{ flex: 1 }}>
         <Animated.FlatList
+          contentInsetAdjustmentBehavior="automatic"
           data={trips}
           keyExtractor={(item) => item.encodedId}
           renderItem={({ item }) =>

@@ -28,6 +28,7 @@ export default function NewTripGeneral() {
                     keyboardVerticalOffset={keyboard.offset}
                     className="flex-1">
                     <Animated.ScrollView className="flex-1"
+                        contentInsetAdjustmentBehavior="automatic"
                         contentContainerStyle={{ gap: 24, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24 }}
                         keyboardShouldPersistTaps="handled">
                         <View className="gap-2">

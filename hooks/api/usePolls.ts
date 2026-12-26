@@ -1,4 +1,5 @@
 import { v3Path } from "@/lib/api-v3";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
 import { Poll, PollOption, PollType } from "@/types/models";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,9 +32,30 @@ export interface PollInput {
     stop?: string;
 }
 
+// Point d'assainissement unique des URLs d'options : quelle que soit la voie
+// d'écriture (création ou ajout d'option, tout type de sondage), une url
+// textuelle part en persistance sous sa forme canonique — jamais trackée
+// (Awin). Une url absente ou non textuelle reste absente : pas de coercition
+// en chaîne vide, les deux voies d'écriture restent cohérentes.
+const sanitizeOptionUrls = (options: any[]): any[] =>
+    options.map(option => ({
+        ...option,
+        ...(option && typeof option.url === "string" ? { url: canonicalizeAffiliateUrl(option.url) } : {})
+    }));
+
 const postPoll = async (tripId: any, data: PollInput): Promise<Poll> => {
 
-    const response = await axios.post(v3Path(`/trips/${tripId}/polls`), data);
+    // L'absence de la clé est préservée : `options` n'est présent dans le
+    // payload que si l'appelant l'a fourni — un [] explicite pourrait être
+    // lu par le serveur comme une instruction de remplacement. Garde
+    // Array.isArray : écarte aussi null et les non-tableaux. Défensif :
+    // l'interface déclare options requis et les appelants typés le
+    // fournissent toujours (revue indépendante, constat Mineur).
+    const { options, ...rest } = data;
+    const response = await axios.post(v3Path(`/trips/${tripId}/polls`), {
+        ...rest,
+        ...(Array.isArray(options) ? { options: sanitizeOptionUrls(options) } : {})
+    });
     return response.data;
 }
 
@@ -55,7 +77,18 @@ interface UpdatePollPayload {
 }
 
 const updatePoll = async (tripId: string, pollId: string, data: UpdatePollPayload): Promise<Poll> => {
-    const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), data);
+    // Les autres champs passent avec la requête (aucun droppé) et l'absence
+    // de la clé est préservée : `newOptions` n'est présent que si l'appelant
+    // l'a fourni — un [] explicite pourrait être lu par le serveur comme une
+    // instruction de remplacement. Garde Array.isArray : écarte aussi null
+    // et les non-tableaux. Défensif : l'interface déclare newOptions requis
+    // et l'appelant typé le fournit toujours (revue indépendante, constat
+    // Mineur).
+    const { newOptions, ...rest } = data;
+    const response = await axios.put(v3Path(`/trips/${tripId}/polls/${pollId}`), {
+        ...rest,
+        ...(Array.isArray(newOptions) ? { newOptions: sanitizeOptionUrls(newOptions) } : {})
+    });
     return response.data;
 }
 

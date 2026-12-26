@@ -19,6 +19,8 @@ export default function NewLink() {
     const postLink = usePostLink(trip?._id);
 
     const onSubmit = async (data: LinkFormValues) => {
+        // L'assainissement de l'URL (forme canonique, jamais trackée Awin)
+        // est garanti par la mutation — point unique, cf. hooks/api/useLinks.
         await postLink.mutateAsync(data);
         router.dismissTo({
             pathname: "/[id]/links",

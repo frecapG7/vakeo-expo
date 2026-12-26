@@ -57,6 +57,8 @@ export default function NewPollOptionPage() {
             } as DatePollOption;
         }
         else if (poll?.type === "HousingPoll") {
+            // L'assainissement de l'url (forme canonique, absence préservée)
+            // est garanti par le hook de mutation — point unique, cf. usePolls.
             typedOption = data as HousingPollOption;
         }
         else {

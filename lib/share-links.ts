@@ -22,7 +22,7 @@ const FALLBACK_BASE_URL = "https://allinapp.fr";
 const configured = (Constants.expoConfig?.extra as { linkUrl?: string } | undefined)?.linkUrl;
 
 if (!configured)
-    console.error("lib/share-links : extra.linkUrl absent d'app.config.js — repli sur l'URL de production");
+    console.error("lib/share-links: extra.linkUrl missing from app.config.js — falling back to production URL");
 
 /** Base des liens de partage, sans slash final. */
 export const SHARE_BASE_URL = (configured ?? FALLBACK_BASE_URL).replace(/\/$/, "");

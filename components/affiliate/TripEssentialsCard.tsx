@@ -49,7 +49,7 @@ export const TripEssentialsCard = () => {
     };
 
     return (
-        <View className="mx-4 mt-6 mb-6">
+        <View className="mx-4 mb-5">
             <View className="flex-row items-center justify-between gap-2 mb-2">
                 <Text className="text-lg font-bold text-night dark:text-white">
                     À prévoir
@@ -65,6 +65,9 @@ export const TripEssentialsCard = () => {
                     <Pressable
                         key={merchant.domain}
                         onPress={() => open(merchantTrackedUrl(merchant, "dashboard"))}
+                        accessibilityRole="link"
+                        accessibilityLabel={`${merchant.label} — ${merchant.tagline}`}
+                        accessibilityHint="Ouvre le site partenaire dans le navigateur"
                         className={`flex-row items-center gap-3 p-3 active:bg-mist dark:active:bg-white/5 ${index > 0 ? "border-t border-mist dark:border-white/10" : ""}`}
                     >
                         <View className="bg-amber/30 dark:bg-amber/20 p-2.5 rounded-lg">
@@ -74,7 +77,7 @@ export const TripEssentialsCard = () => {
                             <Text className="text-base font-medium text-night dark:text-white" numberOfLines={1}>
                                 {merchant.label}
                             </Text>
-                            <Text className="text-sm text-night/50 dark:text-white/50" numberOfLines={1}>
+                            <Text className="text-sm text-night/60 dark:text-white/60" numberOfLines={1}>
                                 {merchant.tagline}
                             </Text>
                         </View>

@@ -22,6 +22,12 @@ export interface PostTripResponse {
  */
 export type PostTripInput = Omit<Trip, '_id'> & { consent?: ConsentPayload };
 
+// Limite connue (revue indépendante, constat Mineur) : un éventuel
+// stops[].accommodation.url embarqué dans ces payloads (POST comme PUT)
+// n'est PAS assaini ici — le chemin embed est couvert par useTripStop
+// (POST/PUT /stops). Aucun appelant n'envoie de stops embarqués à la
+// création/édition de voyage aujourd'hui (setup-users.tsx n'envoie que
+// name/image/users/consent). À couvrir si l'API vient à les accepter.
 const postTrip = async (trip: PostTripInput): Promise<PostTripResponse> => {
   const response = await axios.post(v3Path("/trips"), trip);
   return response?.data;

@@ -48,7 +48,7 @@ export const getConsent = (scope: ConsentScope): ConsentRecord | null => {
     // Une valeur présente mais illisible doit être visible en dev : sinon un
     // enregistrement corrompu se traduirait par un silence et une re-demande.
     if (raw && !record)
-        console.error(`Consentement ${scope} : enregistrement illisible, traité comme absent`);
+        console.error(`Consent ${scope}: unreadable record, treated as absent`);
 
     return record;
 };

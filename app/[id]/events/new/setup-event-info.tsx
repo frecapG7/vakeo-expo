@@ -30,6 +30,7 @@ export default function NewEventGeneralInfo() {
                     keyboardVerticalOffset={keyboard.offset}
                     className="flex-1">
                     <Animated.ScrollView style={{ flex: 1 }} className="flex flex-grow"
+                        contentInsetAdjustmentBehavior="automatic"
                         keyboardShouldPersistTaps="handled">
                         <View className="m-5">
                             <Text className="text-2xl font-bold text-night dark:text-white">

@@ -49,7 +49,7 @@ export const useKeyboardOffset = (ref: RefObject<ComponentRef<typeof View> | nul
             // Ref non attachée : le décalage reste à 0 et le bas du formulaire passe
             // sous le clavier. Silencieux sinon — un offset nul n'a aucun symptôme.
             if (__DEV__)
-                console.warn("useKeyboardOffset : conteneur non mesurable, décalage clavier à 0");
+                console.warn("useKeyboardOffset: container not measurable, keyboard offset set to 0");
             return;
         }
         node.measureInWindow((_x, y) => setOffset(y));

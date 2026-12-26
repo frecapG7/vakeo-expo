@@ -74,10 +74,14 @@ export default function TripMessages() {
     const navigation = useNavigation();
 
     useEffect(() => {
+        // Chat général (sans eventId) : « Discussion générale », le titre posé par
+        // le layout — l'API renvoie « General » pour la conversation générale et
+        // on ne le propage pas. Seul un chat d'événement garde le titre passé en
+        // paramètre (nom de l'événement), ou « Discussion » s'il est absent.
         navigation.setOptions({
-            title: title ?? "General"
+            title: eventId ? title || "Discussion" : "Discussion générale"
         })
-    }, [navigation, title])
+    }, [navigation, title, eventId])
 
     useFocusEffect(
         useCallback(() => {

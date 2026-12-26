@@ -33,7 +33,8 @@ export default function NewEventType() {
 
     return (
         <Screen className="bg-mist dark:bg-ink">
-            <Animated.ScrollView style={{ flex: 1 }}>
+            <Animated.ScrollView style={{ flex: 1 }}
+                contentInsetAdjustmentBehavior="automatic">
                 <View className="my-5 gap-2 px-5">
                     <Text className="text-2xl font-extrabold text-night dark:text-white" numberOfLines={3}>
                         Quel type d&apos;activité prévois-tu ?

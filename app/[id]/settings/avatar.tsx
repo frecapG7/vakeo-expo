@@ -54,11 +54,15 @@ export default function AvatarSetting() {
     };
 
     const handleSave = async () => {
-        if (selectedAvatar && user)
-            await updateUser.mutateAsync({
-                ...user,
-                avatar: selectedAvatar
-            });
+        // Pas de navigation sans sauvegarde effective : si le seat n'est pas
+        // encore résolu (ouverture directe, chargement lent), quitter l'écran
+        // perdrait silencieusement la sélection.
+        if (!selectedAvatar || !user)
+            return;
+        await updateUser.mutateAsync({
+            ...user,
+            avatar: selectedAvatar
+        });
         router.back();
 
     };
@@ -177,7 +181,7 @@ export default function AvatarSetting() {
                     title="Enregistrer mon avatar"
                     isLoading={updateUser.isPending}
                     onPress={handleSave}
-                    disabled={!isNewPick}
+                    disabled={!isNewPick || !user}
                 />
             </View>
         </View>

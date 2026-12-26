@@ -34,7 +34,7 @@ export default function ShareTripPage() {
         try {
             await Share.share({ message: link, url: link });
         } catch (err) {
-            console.warn("Partage : échec", err);
+            console.warn("Share failed", err);
         }
     };
 

@@ -33,7 +33,8 @@ export function TripActionsDropdown({
           try {
             await onDelete();
           } catch (error) {
-            console.error("Delete failed:", error);
+            // Message seul : l'objet Axios complet embarque le x-user-token.
+            console.error("Delete failed:", error instanceof Error ? error.message : String(error));
           }
         },
         style: "destructive"

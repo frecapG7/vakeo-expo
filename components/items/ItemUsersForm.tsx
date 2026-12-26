@@ -35,7 +35,7 @@ export const ItemUsersForm = ({ control }: {
                         rules={{ required: true }}
                         endAdornment={
                             <TouchableOpacity
-                                onPress={() => me === user.id ? console.log("todo edit Me") : remove(index)}>
+                                onPress={() => { if (me !== user.id) remove(index); }}>
                                 {me === user.id ? <Text className="font-bold bg-blue-600 p-1 text-white">Moi</Text> : <IconSymbol name="xmark.circle" size={24} color="black" />}
                             </TouchableOpacity>
                         }

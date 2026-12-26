@@ -53,6 +53,10 @@ export default function NewPoll() {
     const router = useRouter();
 
     const onSubmit = async (data: PollInput) => {
+        // L'assainissement des URLs d'options (forme canonique, jamais trackée
+        // Awin — y compris quand la preview a échoué et que le champ a gardé le
+        // texte collé brut) est garanti par le hook de mutation, point unique :
+        // cf. sanitizeOptionUrls dans hooks/api/usePolls.
         const result = await postPoll.mutateAsync({
             ...data,
             ...(stop && { stop })

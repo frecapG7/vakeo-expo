@@ -1,5 +1,6 @@
 import { usePostLinkPreview } from "@/hooks/api/useLinkPreview";
 import useColors from "@/hooks/styles/useColors";
+import { canonicalizeAffiliateUrl } from "@/lib/awin";
 import { isValidUrl } from "@/lib/utils";
 import { Link, TripStop } from "@/types/models";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
@@ -55,18 +56,21 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
             Toast.warn("Le lien utilisé n'est pas valide");
             return;
         }
+        // Assainissement : un lien tracké collé est ramené à son URL canonique
+        // avant preview et persistance (jamais d'awinaffid stocké ou partagé).
+        const url = canonicalizeAffiliateUrl(text);
         setIsPreviewing(true);
         try {
-            const response = await postLinkPreview.mutateAsync(text);
+            const response = await postLinkPreview.mutateAsync(url);
             if (response.success && response.data) {
                 // Full link preview available
                 await handleSubmitLink(response.data);
             } else {
                 // Fallback when preview fails but URL is valid
-                const urlObj = new URL(text);
+                const urlObj = new URL(url);
                 await handleSubmitLink({
                     title: urlObj.hostname,
-                    url: text,
+                    url,
                     image: "",
                     icon: ""
                 });
