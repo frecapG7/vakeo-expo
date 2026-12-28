@@ -1,5 +1,6 @@
 import { IconSymbol } from "@/components/ui/IconSymbol";
 import useColors from "@/hooks/styles/useColors";
+import { isFormLinkValueValid } from "@/lib/formLink";
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, type ComponentRef } from "react";
 import { useController } from "react-hook-form";
@@ -24,7 +25,8 @@ export const FormLink = ({
     autoFocus = false,
     pattern = /^(https?:\/\/)[\w\.-]+(\/[\w\.-]*)*$/,
     validate,
-    onPaste
+    onPaste,
+    onClear
 }: {
     control: any;
     name: string;
@@ -33,7 +35,8 @@ export const FormLink = ({
     autoFocus?: boolean;
     pattern?: RegExp,
     validate?: (value: string) => boolean,
-    onPaste?: (text: string) => void
+    onPaste?: (text: string) => void,
+    onClear?: () => void
 }) => {
     const {
         field: { value, onChange },
@@ -43,12 +46,14 @@ export const FormLink = ({
         control,
         rules: {
             required: required ? "Le lien est requis" : false,
-            pattern: {
+            // Un validateur métier (HTTPS canonique, deep link…) est autoritaire :
+            // le pattern générique ne doit pas rejeter une valeur qu'il accepte.
+            pattern: validate ? undefined : {
                 value: pattern,
                 message: "Format de lien invalide"
             },
             validate: validate
-                ? (value: string) => validate(value) || "Format de lien invalide"
+                ? (value: string) => isFormLinkValueValid(value, pattern, validate) || "Format de lien invalide"
                 : undefined
         }
     });
@@ -114,11 +119,12 @@ export const FormLink = ({
     };
 
     // Add helper
-    const hasValidLink = value && pattern.test(value) && (validate?.(value) ?? true);
+    const hasValidLink = value && isFormLinkValueValid(value, pattern, validate);
 
     // Add clear handler
     const handleClear = () => {
         onChange("");
+        onClear?.();
         textInputRef.current?.focus();
     };
 

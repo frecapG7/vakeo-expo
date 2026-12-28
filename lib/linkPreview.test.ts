@@ -6,7 +6,9 @@ import {
     isLinkPreviewSubmissionBlocked,
     isValidLinkPreviewInput,
     isValidLinkPreviewUrl,
+    resolveHousingPollOptionUpdate,
     resolveLinkPreviewPayload,
+    settleLinkPreviewLoading,
     toHousingPollOptionPayload,
     toLinkPayload,
     toLinkPreviewViewModel,
@@ -118,6 +120,28 @@ describe("toLinkPreviewViewModel", () => {
         });
     });
 
+    it("conserve le titre d'un fallback home sans média et expose son domaine", () => {
+        const viewModel = toLinkPreviewViewModel(makePreview({
+            url: "https://sub.example.com/un/chemin",
+            title: "Example — accueil",
+            description: null,
+            image: null,
+            icon: null,
+            fallback: true,
+            fallbackReason: "bot_blocked",
+            metadataUrl: "https://metadata.example.com/home",
+        }));
+
+        expect(viewModel).toMatchObject({
+            title: "Example — accueil",
+            description: "",
+            image: "",
+            icon: "",
+            hostname: "sub.example.com",
+            fallback: true,
+        });
+    });
+
     it("produit une carte domaine avec médias vides pour un fallback générique", () => {
         const viewModel = toLinkPreviewViewModel(makePreview({
             url: "https://sub.example.com:443/un/chemin",
@@ -178,6 +202,7 @@ describe("payloads persistés", () => {
             image: "",
             icon: "",
         });
+        expect(payload).not.toHaveProperty("description");
         expect(payload).not.toHaveProperty("fallback");
         expect(payload).not.toHaveProperty("fallbackReason");
         expect(payload).not.toHaveProperty("siteUrl");
@@ -202,8 +227,9 @@ describe("payloads persistés", () => {
 });
 
 // Aucun renderer de composants React Native n'est installé : ces tests exercent
-// les helpers purs réellement appelés par LinkForm, BottomAccommodationForm et
-// les deux CTA, sans prétendre couvrir leur rendu ou leurs effets React.
+// les helpers purs réellement appelés par LinkForm, BottomAccommodationForm,
+// HousingOptionsForm, new-option et les CTA, sans prétendre couvrir leur rendu
+// ou leurs effets React. Les tests FormLink couvrent séparément sa règle pure.
 describe("resolveLinkPreviewPayload", () => {
     it("mappe explicitement tous les champs persistables de la réponse courante", async () => {
         const guard = createLinkPreviewRequestGuard();
@@ -264,6 +290,104 @@ describe("resolveLinkPreviewPayload", () => {
             )
         ).resolves.toBeNull();
         expect(guard.isCurrent(newRequestId)).toBe(true);
+    });
+});
+
+describe("resolveHousingPollOptionUpdate", () => {
+    it("retrouve l'index actuel après réorganisation et whiteliste le payload", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+        const preview = makePreview({
+            url: "https://example.com/canonical",
+            title: "Hébergement canonique",
+            image: null,
+            icon: null,
+        });
+
+        const result = resolveHousingPollOptionUpdate(
+            [{ id: "autre" }, { id: "derniere" }, { id: "cible" }],
+            "cible",
+            preview,
+            guard,
+            requestId
+        );
+
+        expect(result).toEqual({
+            index: 2,
+            payload: {
+                url: "https://example.com/canonical",
+                title: "Hébergement canonique",
+                image: "",
+                icon: "",
+            },
+        });
+        expect(result?.payload).not.toHaveProperty("description");
+        expect(result?.payload).not.toHaveProperty("fallback");
+        expect(result?.payload).not.toHaveProperty("fallbackReason");
+        expect(result?.payload).not.toHaveProperty("siteUrl");
+        expect(result?.payload).not.toHaveProperty("metadataUrl");
+    });
+
+    it("ne cible aucun index si l'option a été supprimée pendant le vol", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+
+        expect(resolveHousingPollOptionUpdate(
+            [{ id: "autre" }],
+            "supprimee",
+            makePreview(),
+            guard,
+            requestId
+        )).toBeNull();
+    });
+
+    it("ne produit aucun update pour une réponse null", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+
+        expect(resolveHousingPollOptionUpdate(
+            [{ id: "cible" }],
+            "cible",
+            null,
+            guard,
+            requestId
+        )).toBeNull();
+    });
+
+    it("ne produit aucun update pour une réponse obsolète", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const oldRequestId = guard.begin();
+        guard.begin();
+
+        expect(resolveHousingPollOptionUpdate(
+            [{ id: "cible" }],
+            "cible",
+            makePreview({ title: "Ancienne réponse" }),
+            guard,
+            oldRequestId
+        )).toBeNull();
+    });
+});
+
+describe("settleLinkPreviewLoading", () => {
+    it("ne libère pas la nouvelle option quand l'ancienne requête se termine", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const oldRequestId = guard.begin();
+        const newRequestId = guard.begin();
+        const newLoading = { fieldId: "nouvelle", requestId: newRequestId };
+
+        expect(settleLinkPreviewLoading(newLoading, "ancienne", oldRequestId)).toBe(newLoading);
+        expect(settleLinkPreviewLoading(newLoading, "nouvelle", newRequestId)).toBeNull();
+    });
+
+    it("ne libère pas une nouvelle requête sur la même option par un ancien finally", () => {
+        const guard = createLinkPreviewRequestGuard();
+        const oldRequestId = guard.begin();
+        const newRequestId = guard.begin();
+        const newLoading = { fieldId: "cible", requestId: newRequestId };
+
+        expect(settleLinkPreviewLoading(newLoading, "cible", oldRequestId)).toBe(newLoading);
+        expect(settleLinkPreviewLoading(newLoading, "cible", newRequestId)).toBeNull();
     });
 });
 

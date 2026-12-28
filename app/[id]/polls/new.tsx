@@ -8,8 +8,9 @@ import { IconSymbol } from "@/components/ui/IconSymbol";
 import styles from "@/constants/Styles";
 import { useTrip } from "@/context/TripContext";
 import { usePostPoll, type PollInput } from "@/hooks/api/usePolls";
+import { isLinkPreviewSubmissionBlocked } from "@/lib/linkPreview";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useController, useForm } from "react-hook-form";
 import { Text, View } from "react-native";
@@ -51,24 +52,45 @@ export default function NewPoll() {
     const { trip } = useTrip();
     const postPoll = usePostPoll(trip?._id);
     const router = useRouter();
+    const [isHousingPreviewPending, setIsHousingPreviewPending] = useState(false);
+    const housingPreviewPendingRef = useRef(false);
+    const isSubmittingRef = useRef(false);
+
+    const handleHousingPendingChange = useCallback((isPending: boolean) => {
+        housingPreviewPendingRef.current = isPending;
+        setIsHousingPreviewPending(isPending);
+    }, []);
 
     const onSubmit = async (data: PollInput) => {
-        // L'assainissement des URLs d'options (forme canonique, jamais trackée
-        // Awin — y compris quand la preview a échoué et que le champ a gardé le
-        // texte collé brut) est garanti par le hook de mutation, point unique :
-        // cf. sanitizeOptionUrls dans hooks/api/usePolls.
-        const result = await postPoll.mutateAsync({
-            ...data,
-            ...(stop && { stop })
-        });
-        router.dismissTo({
-            pathname: "/[id]/polls/[pollId]",
-            params: {
-                id: trip?._id,
-                pollId: result._id
+        if (isLinkPreviewSubmissionBlocked({
+            isPreviewPending: housingPreviewPendingRef.current,
+            isSubmitting: isSubmittingRef.current || postPoll.isPending,
+        }))
+            return;
 
-            }
-        });
+        isSubmittingRef.current = true;
+        try {
+            // L'assainissement des URLs d'options (forme canonique, jamais trackée
+            // Awin — y compris quand la preview a échoué et que le champ a gardé le
+            // texte collé brut) est garanti par le hook de mutation, point unique :
+            // cf. sanitizeOptionUrls dans hooks/api/usePolls.
+            const result = await postPoll.mutateAsync({
+                ...data,
+                ...(stop && { stop })
+            });
+            router.dismissTo({
+                pathname: "/[id]/polls/[pollId]",
+                params: {
+                    id: trip?._id,
+                    pollId: result._id
+
+                }
+            });
+        } catch {
+            // Toast déjà porté par l'intercepteur Axios.
+        } finally {
+            isSubmittingRef.current = false;
+        }
     }
 
     useEffect(() => {
@@ -136,7 +158,10 @@ export default function NewPoll() {
                 }
                 {type === "HousingPoll" &&
                     <View className="flex-1 my-2">
-                        <HousingOptionsForm control={control} />
+                        <HousingOptionsForm
+                            control={control}
+                            onPendingChange={handleHousingPendingChange}
+                        />
                     </View>
                 }
             </View>
@@ -153,8 +178,14 @@ export default function NewPoll() {
                     variant="contained"
                     icon="tray"
                     title="Démarrer le sondage"
-                    onPress={handleSubmit(onSubmit)}
-                    isLoading={postPoll?.isPending} />
+                    onPress={() => {
+                        void handleSubmit(onSubmit)();
+                    }}
+                    disabled={isLinkPreviewSubmissionBlocked({
+                        isPreviewPending: isHousingPreviewPending,
+                        isSubmitting: postPoll.isPending,
+                    })}
+                    isLoading={postPoll.isPending} />
             </View>
 
         </Animated.ScrollView>

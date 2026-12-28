@@ -16,7 +16,9 @@ export type LinkPreviewLinkPayload = Pick<Link, "url" | "title" | "description" 
 /** Champs persistables d'une option HousingPoll créée depuis une preview. */
 export type LinkPreviewHousingPollOptionPayload = Pick<HousingPollOption, "url" | "title" | "image" | "icon">;
 
-const getHostname = (url: string): string => {
+export const LINK_PREVIEW_FALLBACK_MESSAGE = "Prévisualisation partielle";
+
+export const getLinkPreviewHostname = (url: string): string => {
     try {
         return new URL(url).hostname;
     } catch {
@@ -31,7 +33,7 @@ const getHostname = (url: string): string => {
  */
 export const toLinkPreviewViewModel = (preview: LinkPreview): LinkPreviewViewModel => {
     const url = canonicalizeAffiliateUrl(preview.url);
-    const hostname = getHostname(url);
+    const hostname = getLinkPreviewHostname(url);
     const isGenericFallback = preview.fallback && preview.metadataUrl === null;
 
     return {
@@ -105,6 +107,46 @@ export const toHousingPollOptionPayload = (preview: LinkPreview): LinkPreviewHou
         icon: viewModel.icon,
     };
 };
+
+export interface LinkPreviewFieldIdentity {
+    id: string;
+}
+
+export interface HousingPollOptionUpdate {
+    index: number;
+    payload: LinkPreviewHousingPollOptionPayload;
+}
+
+/** Résout la cible au settlement, après d'éventuelles suppressions ou réorganisations. */
+export const resolveHousingPollOptionUpdate = (
+    fields: readonly LinkPreviewFieldIdentity[],
+    fieldId: string,
+    preview: LinkPreview | null,
+    guard: LinkPreviewRequestGuard,
+    requestId: number
+): HousingPollOptionUpdate | null => {
+    if (preview === null || !guard.isCurrent(requestId))
+        return null;
+
+    const index = fields.findIndex((field) => field.id === fieldId);
+    if (index === -1)
+        return null;
+
+    return { index, payload: toHousingPollOptionPayload(preview) };
+};
+
+export interface LinkPreviewLoadingState {
+    fieldId: string;
+    requestId: number;
+}
+
+/** Ne libère que la requête qui se termine ; une preview plus récente reste pending. */
+export const settleLinkPreviewLoading = (
+    loading: LinkPreviewLoadingState | null,
+    fieldId: string,
+    requestId: number
+): LinkPreviewLoadingState | null =>
+    loading?.fieldId === fieldId && loading.requestId === requestId ? null : loading;
 
 /**
  * Validation dédiée aux previews : HTTPS explicite, sans identifiants et sans
