@@ -1,27 +1,27 @@
-import { v3Path } from "@/lib/api-v3";
-import { canonicalizeAffiliateUrl } from "@/lib/awin";
-import axios from "@/lib/axios";
-import { useMutation } from "@tanstack/react-query";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+    createLinkPreviewController,
+    type LinkPreviewController,
+    type LinkPreviewState,
+} from "./linkPreviewController";
 
-
-
-
-
-
-
-
-const postLinkPreview = async (url: string): Promise<any> => {
-    // Jamais de lien tracké au scraper : on prévisualise l'URL canonique
-    // (sinon preview cassée derrière la redirection + awinaffid diffusé au back).
-    const response = await axios.post(v3Path("/link-preview"), {
-        url: canonicalizeAffiliateUrl(url)
-    });
-    return response.data;
-
+export interface UsePostLinkPreviewResult extends LinkPreviewState {
+    mutateAsync: LinkPreviewController["mutateAsync"];
 }
 
-export const usePostLinkPreview = () => {
-    return useMutation<any, Error, any>({
-        mutationFn: (url) => postLinkPreview(url)
-    });
-}
+/** API limitée : pas d'objet useMutation brut ni de double compatibilité. */
+export const usePostLinkPreview = (): UsePostLinkPreviewResult => {
+    const [controller] = useState(() => createLinkPreviewController());
+    const state = useSyncExternalStore(
+        controller.subscribe,
+        controller.getState,
+        controller.getState
+    );
+
+    useEffect(() => () => controller.invalidate(), [controller]);
+
+    return {
+        ...state,
+        mutateAsync: controller.mutateAsync,
+    };
+};
