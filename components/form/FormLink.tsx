@@ -23,6 +23,7 @@ export const FormLink = ({
     required = true,
     autoFocus = false,
     pattern = /^(https?:\/\/)[\w\.-]+(\/[\w\.-]*)*$/,
+    validate,
     onPaste
 }: {
     control: any;
@@ -31,6 +32,7 @@ export const FormLink = ({
     required?: boolean;
     autoFocus?: boolean;
     pattern?: RegExp,
+    validate?: (value: string) => boolean,
     onPaste?: (text: string) => void
 }) => {
     const {
@@ -44,7 +46,10 @@ export const FormLink = ({
             pattern: {
                 value: pattern,
                 message: "Format de lien invalide"
-            }
+            },
+            validate: validate
+                ? (value: string) => validate(value) || "Format de lien invalide"
+                : undefined
         }
     });
 
@@ -73,12 +78,15 @@ export const FormLink = ({
         if (error) textInputRef.current?.focus();
     }, [error]);
 
+    const isValidPastedLink = (text: string): boolean =>
+        (isValidHttpUrl(text) || pattern.test(text)) && (validate?.(text) ?? true);
+
     const handlePaste = async () => {
         const text = (await Clipboard.getStringAsync()).trim();
 
         // Lien exact : http(s), ou scheme custom validé par le pattern du caller
         // (ex. les deep-links `olyne://token/…` d'avant le 2026-12-16, jamais matchés par isValidHttpUrl).
-        if (isValidHttpUrl(text) || pattern.test(text)) {
+        if (isValidPastedLink(text)) {
             onChange(text);
             await onPaste?.(text);
             Toast.info("Lien collé !");
@@ -94,7 +102,7 @@ export const FormLink = ({
             // Clean trailing punctuation: "https://toto.com." -> "https://toto.com"
             const cleanUrl = extractedUrl.replace(/[.,!?;:)]+$/, '');
 
-            if (isValidHttpUrl(cleanUrl) || pattern.test(cleanUrl)) {
+            if (isValidPastedLink(cleanUrl)) {
                 onChange(cleanUrl);
                 await onPaste?.(cleanUrl);
                 Toast.info("Lien extrait et collé !");
@@ -106,7 +114,7 @@ export const FormLink = ({
     };
 
     // Add helper
-    const hasValidLink = value && pattern.test(value);
+    const hasValidLink = value && pattern.test(value) && (validate?.(value) ?? true);
 
     // Add clear handler
     const handleClear = () => {

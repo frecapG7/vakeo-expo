@@ -1,0 +1,204 @@
+import { describe, expect, it } from "@jest/globals";
+import type { LinkPreview } from "../types/responses";
+import { buildAwinUrl } from "./awin";
+import {
+    isValidLinkPreviewUrl,
+    toHousingPollOptionPayload,
+    toLinkPayload,
+    toLinkPreviewViewModel,
+} from "./linkPreview";
+
+const makePreview = (overrides: Partial<LinkPreview> = {}): LinkPreview => ({
+    url: "https://example.com/articles/1",
+    title: "Article Example",
+    description: "Description de l'article",
+    image: "https://example.com/image.jpg",
+    icon: "https://example.com/icon.png",
+    fallback: false,
+    fallbackReason: null,
+    siteUrl: "https://example.com",
+    metadataUrl: "https://metadata.example.com/article/1",
+    ...overrides,
+});
+
+describe("toLinkPreviewViewModel", () => {
+    it("mappe un objet DTO direct, sans enveloppe success/data", () => {
+        const response: LinkPreview = {
+            url: "https://example.com/direct",
+            title: "Lien direct",
+            description: "Description directe",
+            image: "https://example.com/direct.jpg",
+            icon: "https://example.com/direct.png",
+            fallback: false,
+            fallbackReason: null,
+            siteUrl: "https://example.com",
+            metadataUrl: null,
+        };
+
+        const viewModel = toLinkPreviewViewModel(response);
+
+        expect(viewModel).toEqual({
+            ...response,
+            hostname: "example.com",
+        });
+        expect(viewModel).not.toHaveProperty("success");
+        expect(viewModel).not.toHaveProperty("data");
+    });
+
+    it("canonise une URL Awin et reste idempotent", () => {
+        const destination = "https://www.tiqets.com/en/colosseum?utm_source=app#top";
+        const tracked = buildAwinUrl({
+            url: destination,
+            advertiserId: "7437",
+            publisherId: "2667070",
+            clickRef: "links",
+        });
+
+        const once = toLinkPreviewViewModel(makePreview({ url: tracked }));
+        const twice = toLinkPreviewViewModel(once);
+
+        expect(once.url).toBe(destination);
+        expect(twice.url).toBe(destination);
+        expect(toLinkPayload(once).url).toBe(destination);
+        expect(toHousingPollOptionPayload(once).url).toBe(destination);
+    });
+
+    it("normalise description, image et icon null en chaînes vides", () => {
+        const viewModel = toLinkPreviewViewModel(makePreview({
+            description: null,
+            image: null,
+            icon: null,
+        }));
+
+        expect(viewModel.description).toBe("");
+        expect(viewModel.image).toBe("");
+        expect(viewModel.icon).toBe("");
+    });
+
+    it("conserve les métadonnées d'un succès direct même sans metadataUrl", () => {
+        const viewModel = toLinkPreviewViewModel(makePreview({ metadataUrl: null }));
+
+        expect(viewModel).toMatchObject({
+            url: "https://example.com/articles/1",
+            title: "Article Example",
+            description: "Description de l'article",
+            image: "https://example.com/image.jpg",
+            icon: "https://example.com/icon.png",
+            fallback: false,
+            fallbackReason: null,
+            metadataUrl: null,
+            hostname: "example.com",
+        });
+    });
+
+    it("conserve les métadonnées d'un fallback home avec metadataUrl", () => {
+        const metadataUrl = "https://metadata.example.com/home?url=https%3A%2F%2Fexample.com";
+        const viewModel = toLinkPreviewViewModel(makePreview({
+            title: "Example — accueil",
+            description: "Métadonnées de secours du site",
+            fallback: true,
+            fallbackReason: "bot_blocked",
+            siteUrl: "https://example.com/home",
+            metadataUrl,
+        }));
+
+        expect(viewModel).toMatchObject({
+            title: "Example — accueil",
+            description: "Métadonnées de secours du site",
+            image: "https://example.com/image.jpg",
+            icon: "https://example.com/icon.png",
+            fallback: true,
+            fallbackReason: "bot_blocked",
+            siteUrl: "https://example.com/home",
+            metadataUrl,
+        });
+    });
+
+    it("produit une carte domaine avec médias vides pour un fallback générique", () => {
+        const viewModel = toLinkPreviewViewModel(makePreview({
+            url: "https://sub.example.com:443/un/chemin",
+            title: "Titre technique à ignorer",
+            description: "Description technique à ignorer",
+            fallback: true,
+            fallbackReason: "fetch_error",
+            metadataUrl: null,
+        }));
+
+        expect(viewModel).toMatchObject({
+            url: "https://sub.example.com:443/un/chemin",
+            title: "sub.example.com",
+            hostname: "sub.example.com",
+            description: "",
+            image: "",
+            icon: "",
+            fallback: true,
+            fallbackReason: "fetch_error",
+            metadataUrl: null,
+        });
+    });
+});
+
+describe("payloads persistés", () => {
+    const genericFallback = makePreview({
+        url: "https://sub.example.com/un/chemin",
+        title: "Titre technique à ignorer",
+        description: "Description technique à ignorer",
+        fallback: true,
+        fallbackReason: "fetch_error",
+        siteUrl: "https://metadata.example.com/technical",
+        metadataUrl: null,
+    });
+
+    it("whiteliste les champs Link sans fuite technique", () => {
+        const payload = toLinkPayload(genericFallback);
+
+        expect(payload).toEqual({
+            url: "https://sub.example.com/un/chemin",
+            title: "sub.example.com",
+            description: "",
+            image: "",
+            icon: "",
+        });
+        expect(payload).not.toHaveProperty("fallback");
+        expect(payload).not.toHaveProperty("fallbackReason");
+        expect(payload).not.toHaveProperty("siteUrl");
+        expect(payload).not.toHaveProperty("metadataUrl");
+    });
+
+    it("whiteliste les champs HousingPollOption sans fuite technique", () => {
+        const payload = toHousingPollOptionPayload(genericFallback);
+
+        expect(payload).toEqual({
+            url: "https://sub.example.com/un/chemin",
+            title: "sub.example.com",
+            image: "",
+            icon: "",
+        });
+        expect(payload).not.toHaveProperty("fallback");
+        expect(payload).not.toHaveProperty("fallbackReason");
+        expect(payload).not.toHaveProperty("siteUrl");
+        expect(payload).not.toHaveProperty("metadataUrl");
+    });
+});
+
+describe("isValidLinkPreviewUrl", () => {
+    it.each([
+        ["http", "http://example.com/path"],
+        ["scheme absent", "example.com/path"],
+        ["username", "https://user@example.com/path"],
+        ["password", "https://:secret@example.com/path"],
+        ["credentials complets", "https://user:secret@example.com/path"],
+        ["port non 443", "https://example.com:8443/path"],
+        ["URL HTTPS mal formée", "https:example.com"],
+    ])("refuse %s", (_case, url) => {
+        expect(isValidLinkPreviewUrl(url)).toBe(false);
+    });
+
+    it.each([
+        "https://example.com",
+        "https://example.com:443/path?query=value#fragment",
+        "HTTPS://SUB.EXAMPLE.COM/path",
+    ])("accepte l'URL HTTPS valide %s", (url) => {
+        expect(isValidLinkPreviewUrl(url)).toBe(true);
+    });
+});

@@ -1,5 +1,23 @@
 import { Event } from "./models";
 
+export type LinkPreviewFallbackReason = "bot_blocked" | "fetch_error" | null;
+
+/** Réponse directe de `POST /link-preview`, sans enveloppe `{ success, data }`. */
+export interface LinkPreview {
+    /** URL canonique à persister et à ouvrir. */
+    url: string;
+    title: string;
+    description: string | null;
+    image: string | null;
+    icon: string | null;
+    fallback: boolean;
+    fallbackReason: LinkPreviewFallbackReason;
+    /** URL du site, réservée à la présentation. */
+    siteUrl: string;
+    /** URL des métadonnées, réservée à la présentation. */
+    metadataUrl: string | null;
+}
+
 export interface ConversationLastMessageUser {
     _id: string;
     name: string;
