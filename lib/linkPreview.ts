@@ -149,8 +149,9 @@ export const settleLinkPreviewLoading = (
     loading?.fieldId === fieldId && loading.requestId === requestId ? null : loading;
 
 /**
- * Validation dédiée aux previews : HTTPS explicite, sans identifiants et sans
- * port non standard. Le port 443 explicite est normalisé à "" par URL et accepté.
+ * Validation dédiée aux previews : HTTPS explicite, hostname avec point et sans
+ * point initial, sans identifiants ni port non standard. Le port 443 explicite
+ * est normalisé à "" par URL et accepté.
  */
 export const isValidLinkPreviewUrl = (url: string): boolean => {
     if (!/^https:\/\//i.test(url))
@@ -160,6 +161,8 @@ export const isValidLinkPreviewUrl = (url: string): boolean => {
         const parsed = new URL(url);
         return parsed.protocol === "https:"
             && parsed.hostname !== ""
+            && parsed.hostname.includes(".")
+            && !parsed.hostname.startsWith(".")
             && parsed.username === ""
             && parsed.password === ""
             && (parsed.port === "" || parsed.port === "443");

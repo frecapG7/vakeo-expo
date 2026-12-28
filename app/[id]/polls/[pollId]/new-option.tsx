@@ -91,25 +91,27 @@ export default function NewPollOptionPage() {
         reset({ ...EMPTY_HOUSING_OPTION });
     }, [requestGuard, reset]);
 
-    const handlePasteLink = useCallback(async (url: string) => {
+    const handlePasteLink = useCallback(async (url: string): Promise<boolean> => {
         const requestId = requestGuard.begin();
         previewPendingRef.current = false;
 
         if (!isValidLinkPreviewInput(url))
-            return;
+            return false;
 
         previewPendingRef.current = true;
         try {
             const response = await mutateAsync(url);
             if (!response || !requestGuard.isCurrent(requestId))
-                return;
+                return false;
 
             // Reset uniquement avec le payload housing whitelisté, jamais avec le DTO.
             reset(toHousingPollOptionPayload(response));
             if (response.fallback)
                 Toast.info(LINK_PREVIEW_FALLBACK_MESSAGE);
+            return true;
         } catch {
             // L'intercepteur Axios gère le toast. La saisie reste dans FormLink.
+            return false;
         } finally {
             if (requestGuard.isCurrent(requestId))
                 previewPendingRef.current = false;

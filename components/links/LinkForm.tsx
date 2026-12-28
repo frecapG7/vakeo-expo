@@ -6,7 +6,7 @@ import {
 } from '@/lib/linkPreview';
 import { Link } from '@/types/models';
 import { Image } from 'expo-image';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Control, useController } from 'react-hook-form';
 import { Text, View } from 'react-native';
 import Animated, { BounceInRight } from 'react-native-reanimated';
@@ -22,6 +22,11 @@ interface LinkFormProps {
     onPendingChange?: (isPending: boolean) => void;
 }
 
+interface PendingLinkPreviewPaste {
+    url: string;
+    resolve: (success: boolean) => void;
+}
+
 export default function LinkForm({
     control,
     onPendingChange,
@@ -30,6 +35,7 @@ export default function LinkForm({
     const { mutateAsync: postLinkPreview } = usePostLinkPreview();
     const [requestGuard] = useState(createLinkPreviewRequestGuard);
     const skipPreviewUrlRef = useRef<string | null>(null);
+    const pendingPasteRef = useRef<PendingLinkPreviewPaste | null>(null);
     const { field: { value: url, onChange: setUrl } } = useController({
         control,
         name: "url"
@@ -55,6 +61,25 @@ export default function LinkForm({
         name: "image"
     });
 
+    const settlePendingPaste = useCallback((targetUrl: string, success: boolean) => {
+        const pending = pendingPasteRef.current;
+        if (pending?.url !== targetUrl)
+            return;
+
+        pendingPasteRef.current = null;
+        pending.resolve(success);
+    }, []);
+
+    const handlePaste = useCallback((pastedUrl: string): Promise<boolean> => {
+        pendingPasteRef.current?.resolve(false);
+
+        // FormLink vient de changer l'URL : l'effet existant porte la preview.
+        // Son settlement résout ce callback afin de conditionner le toast de collage.
+        return new Promise((resolve) => {
+            pendingPasteRef.current = { url: pastedUrl, resolve };
+        });
+    }, []);
+
     // Auto-fetch preview when URL changes. La garde locale invalide aussi les
     // réponses parties avant un clear, une URL invalide ou le démontage.
     useEffect(() => {
@@ -68,6 +93,8 @@ export default function LinkForm({
         }
 
         if (!url) {
+            skipPreviewUrlRef.current = null;
+            settlePendingPaste(url, false);
             setIcon("");
             setTitle("");
             setDescription("");
@@ -75,11 +102,15 @@ export default function LinkForm({
             return () => requestGuard.invalidate();
         }
 
-        if (!isValidLinkPreviewInput(url))
+        if (!isValidLinkPreviewInput(url)) {
+            skipPreviewUrlRef.current = null;
+            settlePendingPaste(url, false);
             return () => requestGuard.invalidate();
+        }
 
         // Inclut le debounce dans le pending remonté au CTA parent.
         onPendingChange?.(true);
+        let previewSucceeded = false;
         const debounceTimer = setTimeout(() => {
             const fetchPreview = async () => {
                 try {
@@ -98,12 +129,15 @@ export default function LinkForm({
                     setDescription(payload.description);
                     setImage(payload.image);
                     setIcon(payload.icon);
+                    previewSucceeded = true;
                 } catch {
                     // L'intercepteur Axios affiche les erreurs HTTP/réseau. La
                     // saisie et les métadonnées déjà présentes sont conservées.
                 } finally {
-                    if (requestGuard.isCurrent(requestId))
+                    if (requestGuard.isCurrent(requestId)) {
                         onPendingChange?.(false);
+                        settlePendingPaste(url, previewSucceeded);
+                    }
                 }
             };
             void fetchPreview();
@@ -112,6 +146,7 @@ export default function LinkForm({
         return () => {
             clearTimeout(debounceTimer);
             requestGuard.invalidate();
+            settlePendingPaste(url, false);
             onPendingChange?.(false);
         };
     }, [
@@ -124,6 +159,7 @@ export default function LinkForm({
         setImage,
         setIcon,
         onPendingChange,
+        settlePendingPaste,
     ]);
 
     return (
@@ -148,6 +184,7 @@ export default function LinkForm({
                                 required
                                 pattern={/^https?:\/\/\S+$/i}
                                 validate={isValidLinkPreviewInput}
+                                onPaste={handlePaste}
                             />
                         </View>
                     </View>

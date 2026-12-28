@@ -56,6 +56,7 @@ export default function JoinTrip() {
                     required
                     placeholder={`${SHARE_BASE_URL}/token/...`}
                     pattern={SHARE_LINK_PATTERN}
+                    onPaste={() => true}
                 />
                 <View className="m-5">
                     <Button title="Rejoindre le voyage"

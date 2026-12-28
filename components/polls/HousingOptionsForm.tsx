@@ -38,7 +38,7 @@ interface HousingOptionItemProps {
     control: Control<PollInput>;
     index: number;
     fieldId: string;
-    onPreview: (url: string, fieldId: string) => void;
+    onPreview: (url: string, fieldId: string) => Promise<boolean>;
     onClear: (fieldId: string) => void;
     onRemove: () => void;
     isPending: boolean;
@@ -191,13 +191,13 @@ export const HousingOptionsForm = ({ control, onPendingChange }: HousingOptionsF
         }
     };
 
-    const handlePreview = useCallback(async (url: string, fieldId: string) => {
+    const handlePreview = useCallback(async (url: string, fieldId: string): Promise<boolean> => {
         const requestId = requestGuard.begin();
         setLoadingPreview(null);
 
         // Une entrée invalide invalide aussi la requête précédente, sans en créer une nouvelle.
         if (!isValidLinkPreviewInput(url))
-            return;
+            return false;
 
         setLoadingPreview({ fieldId, requestId });
         try {
@@ -210,13 +210,15 @@ export const HousingOptionsForm = ({ control, onPendingChange }: HousingOptionsF
                 requestId
             );
             if (!target)
-                return;
+                return false;
 
             update(target.index, target.payload);
             if (response?.fallback)
                 Toast.info(LINK_PREVIEW_FALLBACK_MESSAGE);
+            return true;
         } catch {
             // L'intercepteur Axios porte le toast HTTP/réseau. La saisie est conservée.
+            return false;
         } finally {
             const nextLoading = settleLinkPreviewLoading(
                 loadingPreviewRef.current,

@@ -408,6 +408,8 @@ describe("isValidLinkPreviewUrl", () => {
     it.each([
         ["http", "http://example.com/path"],
         ["scheme absent", "example.com/path"],
+        ["hostname sans point", "https://a"],
+        ["hostname commençant par un point", "https://.com"],
         ["username", "https://user@example.com/path"],
         ["password", "https://:secret@example.com/path"],
         ["credentials complets", "https://user:secret@example.com/path"],
@@ -419,6 +421,7 @@ describe("isValidLinkPreviewUrl", () => {
 
     it.each([
         "https://example.com",
+        "https://sub.example.com/path",
         "https://example.com:443/path?query=value#fragment",
         "HTTPS://SUB.EXAMPLE.COM/path",
     ])("accepte l'URL HTTPS valide %s", (url) => {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { createElement, type ReactNode } from "react";
+import { JSDOM } from "jsdom";
+import { act, createElement, type ReactNode } from "react";
 import { v3Path } from "@/lib/api-v3";
 import { buildAwinUrl } from "@/lib/awin";
 import axios from "@/lib/axios";
@@ -12,12 +13,11 @@ jest.mock("@/lib/axios", () => ({
     default: { post: jest.fn() },
 }));
 
-// @types/react-dom n'est pas une dépendance du projet : typer ce seul accès
+// @types/react-dom n'est pas une dépendance du projet : typer ces seuls accès
 // sans installer de package ni affaiblir le contrat du hook.
 const { renderToStaticMarkup } = jest.requireActual<{
     renderToStaticMarkup: (element: ReactNode) => string;
 }>("react-dom/server");
-
 interface PreviewResponse {
     data: LinkPreview;
 }
@@ -98,6 +98,8 @@ describe("contrat POST /link-preview", () => {
     it.each([
         ["HTTP", "http://example.com/path"],
         ["scheme absent", "example.com/path"],
+        ["hostname sans point", "https://a"],
+        ["hostname mal formé", "https://.com"],
         ["credentials", "https://user:secret@example.com/path"],
         ["port invalide", "https://example.com:8443/path"],
     ])("rejette %s avant axios", async (_case, url) => {
@@ -307,5 +309,101 @@ describe("usePostLinkPreview", () => {
         expect(api).toMatchObject({ preview: null, isPending: false, error: null });
         await expect(api.mutateAsync(preview.url)).resolves.toBe(preview);
         expect(postMock).toHaveBeenCalledWith(v3Path("/link-preview"), { url: preview.url });
+    });
+
+    it("invalide la requête en vol au démontage réel du hook", async () => {
+        const preview = makePreview();
+        const pending = createDeferred<PreviewResponse>();
+        postMock.mockReturnValueOnce(pending.promise);
+        let hookResult: ReturnType<typeof usePostLinkPreview> | undefined;
+        let request!: Promise<LinkPreview | null>;
+        const CaptureHook = () => {
+            hookResult = usePostLinkPreview();
+            return null;
+        };
+
+        // Jest Expo initialise window après l'environnement de test : jsdom ne peut
+        // donc pas être sélectionné par docblock. On l'installe uniquement ici.
+        const dom = new JSDOM("<!doctype html><html><body></body></html>", {
+            url: "https://localhost",
+            pretendToBeVisual: true,
+        });
+        const globalKeys = [
+            "window",
+            "document",
+            "navigator",
+            "Node",
+            "Element",
+            "HTMLElement",
+            "HTMLIFrameElement",
+            "SVGElement",
+            "MutationObserver",
+        ] as const;
+        const previousGlobals = globalKeys.map((key) => ({
+            key,
+            descriptor: Object.getOwnPropertyDescriptor(globalThis, key),
+        }));
+        for (const key of globalKeys) {
+            Object.defineProperty(globalThis, key, {
+                configurable: true,
+                writable: true,
+                value: dom.window[key],
+            });
+        }
+
+        const container = dom.window.document.createElement("div");
+        dom.window.document.body.appendChild(container);
+        let root: {
+            render: (element: ReactNode) => void;
+            unmount: () => void;
+        } | undefined;
+        let mounted = false;
+
+        try {
+            const { createRoot } = jest.requireActual<{
+                createRoot: (element: Element) => typeof root;
+            }>("react-dom/client");
+            root = createRoot(container);
+            await act(async () => {
+                root?.render(createElement(CaptureHook));
+                mounted = true;
+            });
+            if (!hookResult)
+                throw new Error("Le hook n'a pas été rendu");
+            const api = hookResult as ReturnType<typeof usePostLinkPreview>;
+
+            await act(async () => {
+                request = api.mutateAsync(preview.url);
+                await Promise.resolve();
+            });
+            const pendingApi = hookResult as ReturnType<typeof usePostLinkPreview>;
+            expect(pendingApi.isPending).toBe(true);
+
+            await act(async () => {
+                root?.unmount();
+                mounted = false;
+            });
+            await act(async () => {
+                pending.resolve({ data: preview });
+                await expect(request).resolves.toBeNull();
+            });
+        } finally {
+            try {
+                if (root && mounted) {
+                    await act(async () => {
+                        root?.unmount();
+                    });
+                }
+                container.remove();
+            } finally {
+                for (const { key, descriptor } of previousGlobals) {
+                    if (descriptor)
+                        Object.defineProperty(globalThis, key, descriptor);
+                    else
+                        Reflect.deleteProperty(globalThis, key);
+                }
+                dom.window.close();
+            }
+        }
     });
 });
