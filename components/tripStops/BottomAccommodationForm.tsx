@@ -1,12 +1,17 @@
 import { usePostLinkPreview } from "@/hooks/api/useLinkPreview";
 import useColors from "@/hooks/styles/useColors";
-import { canonicalizeAffiliateUrl } from "@/lib/awin";
-import { isValidUrl } from "@/lib/utils";
-import { Link, TripStop } from "@/types/models";
+import {
+    createLinkPreviewRequestGuard,
+    isValidLinkPreviewInput,
+    toLinkPayload,
+    toLinkPreviewViewModel,
+    type LinkPreviewLinkPayload,
+} from "@/lib/linkPreview";
+import { TripStop } from "@/types/models";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import * as Clipboard from 'expo-clipboard';
-import { Image, ImageBackground } from "expo-image";
-import React, { useState } from "react";
+import { Image } from "expo-image";
+import React, { useEffect, useState } from "react";
 import { Control, useController } from "react-hook-form";
 import { Linking, Pressable, Text, useColorScheme, View } from "react-native";
 import Animated, { BounceIn, BounceOut, SlideInLeft, SlideOutRight } from "react-native-reanimated";
@@ -17,10 +22,12 @@ import { Skeleton } from "../ui/Skeleton";
 
 interface AccommodationFormProps {
     control: Control<TripStop>;
+    onPendingChange?: (isPending: boolean) => void;
 }
 
-export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => {
+export const BottomAccommodationForm = ({ control, onPendingChange }: AccommodationFormProps) => {
     const [input, setInput] = useState<string>("");
+    const [requestGuard] = useState(createLinkPreviewRequestGuard);
 
     const isDark = useColorScheme() === "dark";
 
@@ -28,15 +35,18 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
         control,
         name: "accommodation"
     });
-    const [isPreviewing, setIsPreviewing] = useState(false);
 
     const { inputPlaceHolder } = useColors();
     const postLinkPreview = usePostLinkPreview();
 
-    const handleSubmitLink = async (data: Omit<Link, '_id'>) => {
+    useEffect(() => () => {
+        requestGuard.invalidate();
+        onPendingChange?.(false);
+    }, [requestGuard, onPendingChange]);
+
+    const handleSubmitLink = (data: LinkPreviewLinkPayload) => {
         setAccommodation(data);
         setInput("");
-        setIsPreviewing(false);
     };
 
     const onLinkClick = async () => {
@@ -50,39 +60,36 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
     };
 
     const onPaste = async () => {
-        const text = await Clipboard.getStringAsync();
+        const text = (await Clipboard.getStringAsync()).trim();
+        const requestId = requestGuard.begin();
+        onPendingChange?.(false);
+        setInput(text);
 
-        if (!isValidUrl(text)) {
+        if (!isValidLinkPreviewInput(text)) {
             Toast.warn("Le lien utilisé n'est pas valide");
             return;
         }
-        // Assainissement : un lien tracké collé est ramené à son URL canonique
-        // avant preview et persistance (jamais d'awinaffid stocké ou partagé).
-        const url = canonicalizeAffiliateUrl(text);
-        setIsPreviewing(true);
+
+        onPendingChange?.(true);
         try {
-            const response = await postLinkPreview.mutateAsync(url);
-            if (response.success && response.data) {
-                // Full link preview available
-                await handleSubmitLink(response.data);
-            } else {
-                // Fallback when preview fails but URL is valid
-                const urlObj = new URL(url);
-                await handleSubmitLink({
-                    title: urlObj.hostname,
-                    url,
-                    image: "",
-                    icon: ""
-                });
-                Toast.warn("Prévisualisation non disponible");
-            }
+            const response = await postLinkPreview.mutateAsync(text);
+            if (!response || !requestGuard.isCurrent(requestId))
+                return;
+
+            const viewModel = toLinkPreviewViewModel(response);
+            handleSubmitLink(toLinkPayload(response));
+            if (viewModel.fallback)
+                Toast.info("Prévisualisation partielle");
         } catch {
-            setIsPreviewing(false);
+            // L'intercepteur Axios gère le toast HTTP/réseau. Le texte collé
+            // reste dans le champ et le pending du hook termine tout seul.
+        } finally {
+            if (requestGuard.isCurrent(requestId))
+                onPendingChange?.(false);
         }
+    };
 
-    }
-
-    if (isPreviewing || accommodation) {
+    if (postLinkPreview.isPending || accommodation) {
         if (!accommodation)
             return (
                 <View>
@@ -94,53 +101,70 @@ export const BottomAccommodationForm = ({ control }: AccommodationFormProps) => 
             <Animated.View
                 entering={SlideInLeft}
                 exiting={SlideOutRight}
-                className="">
-                <Pressable
-                    onPress={onLinkClick}
-                    className="rounded-xl bg-white dark:bg-night shadow-sm border border-mist dark:border-white/10 gap-1 pb-2 overflow-hidden active:opacity-70"
-                >
-                    <ImageBackground
-                        source={accommodation?.image}
-                        style={{
-                            height: 180,
-                            width: "100%",
-                            flex: 1,
-                            alignItems: "flex-end",
-                            borderTopLeftRadius: 16,
-                            borderTopRightRadius: 16
-                        }}
-                        contentFit="cover"
-                    >
-                        <View className="flex-1 items-end p-3 w-full">
-                            <View className="flex-1 justify-between">
-                                <Button
-                                    onPress={() => setAccommodation(null)}
-                                    className="p-1 bg-danger/10 dark:bg-danger/20 w-10 rounded-full items-center">
-                                    <IconSymbol name="trash" color="#E5484D" />
-                                </Button>
-                                <View>
-                                    <Image source={accommodation?.icon}
-                                        style={{
-                                            width: 40,
-                                            height: 40,
-                                            borderRadius: 10
-                                        }}
-                                    />
-                                </View>
+            >
+                <View className="rounded-xl bg-white dark:bg-night shadow-sm border border-mist dark:border-white/10 gap-1 pb-2 overflow-hidden">
+                    <View className="h-[180px] w-full bg-mist dark:bg-white/10">
+                        {accommodation.image ? (
+                            <Image
+                                source={{ uri: accommodation.image }}
+                                style={{ height: "100%", width: "100%" }}
+                                contentFit="cover"
+                            />
+                        ) : (
+                            <View
+                                className="flex-1 items-center justify-center"
+                                accessibilityLabel="Aucune image pour cet hébergement"
+                            >
+                                <IconSymbol name="house.fill" size={48} color="#EE8B33" />
                             </View>
+                        )}
+
+                        <View className="absolute top-3 right-3">
+                            <Button
+                                onPress={() => setAccommodation(null)}
+                                className="p-1 bg-danger/10 dark:bg-danger/20 w-10 rounded-full items-center"
+                            >
+                                <IconSymbol name="trash" color="#E5484D" />
+                            </Button>
                         </View>
-                    </ImageBackground>
-                    <View className="mx-1 p-2">
+
+                        <View className="absolute bottom-3 right-3 bg-white/80 dark:bg-night/80 rounded-lg p-1">
+                            {accommodation.icon ? (
+                                <Image
+                                    source={{ uri: accommodation.icon }}
+                                    style={{ width: 40, height: 40, borderRadius: 10 }}
+                                />
+                            ) : (
+                                <View
+                                    className="w-10 h-10 items-center justify-center"
+                                    accessibilityLabel="Aucune icône pour cet hébergement"
+                                >
+                                    <IconSymbol name="link" size={24} color="#EE8B33" />
+                                </View>
+                            )}
+                        </View>
+                    </View>
+
+                    <Pressable
+                        onPress={onLinkClick}
+                        className="mx-1 p-2 active:opacity-70"
+                        accessibilityRole="link"
+                    >
                         <Text className="font-bold text-lg text-night dark:text-white">
-                            {accommodation?.title}
+                            {accommodation.title}
                         </Text>
+                        {!!accommodation.description && (
+                            <Text className="text-sm text-night/60 dark:text-white/60 pt-1">
+                                {accommodation.description}
+                            </Text>
+                        )}
                         <Text className="text-amber-deep dark:text-amber italic underline text-sm py-2">
                             Voir le détail
                         </Text>
-                    </View>
-                </Pressable>
+                    </Pressable>
+                </View>
             </Animated.View>
-        )
+        );
     }
 
     return (

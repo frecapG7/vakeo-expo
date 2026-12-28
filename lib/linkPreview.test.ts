@@ -2,7 +2,11 @@ import { describe, expect, it } from "@jest/globals";
 import type { LinkPreview } from "../types/responses";
 import { buildAwinUrl } from "./awin";
 import {
+    createLinkPreviewRequestGuard,
+    isLinkPreviewSubmissionBlocked,
+    isValidLinkPreviewInput,
     isValidLinkPreviewUrl,
+    resolveLinkPreviewPayload,
     toHousingPollOptionPayload,
     toLinkPayload,
     toLinkPreviewViewModel,
@@ -179,6 +183,101 @@ describe("payloads persistés", () => {
         expect(payload).not.toHaveProperty("siteUrl");
         expect(payload).not.toHaveProperty("metadataUrl");
     });
+    it("conserve la description d'un fallback home dans le payload Link", () => {
+        const payload = toLinkPayload(makePreview({
+            title: "Example — accueil",
+            description: "Métadonnées de secours du site",
+            fallback: true,
+            fallbackReason: "bot_blocked",
+            metadataUrl: "https://metadata.example.com/home",
+        }));
+
+        expect(payload).toMatchObject({
+            title: "Example — accueil",
+            description: "Métadonnées de secours du site",
+            image: "https://example.com/image.jpg",
+            icon: "https://example.com/icon.png",
+        });
+    });
+});
+
+// Aucun renderer de composants React Native n'est installé : ces tests exercent
+// les helpers purs réellement appelés par LinkForm, BottomAccommodationForm et
+// les deux CTA, sans prétendre couvrir leur rendu ou leurs effets React.
+describe("resolveLinkPreviewPayload", () => {
+    it("mappe explicitement tous les champs persistables de la réponse courante", async () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+        const preview = makePreview({
+            url: "https://example.com/canonical",
+            title: "Titre canonique",
+            description: "Description canonique",
+            image: "https://example.com/canonical.jpg",
+            icon: "https://example.com/canonical.png",
+        });
+
+        await expect(
+            resolveLinkPreviewPayload(Promise.resolve(preview), guard, requestId)
+        ).resolves.toEqual({
+            url: "https://example.com/canonical",
+            title: "Titre canonique",
+            description: "Description canonique",
+            image: "https://example.com/canonical.jpg",
+            icon: "https://example.com/canonical.png",
+        });
+    });
+
+    it("retourne null sans mapper une réponse nulle", async () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+
+        await expect(
+            resolveLinkPreviewPayload(Promise.resolve(null), guard, requestId)
+        ).resolves.toBeNull();
+    });
+
+    it("ignore une réponse partie puis invalidée sans nouvelle requête", async () => {
+        const guard = createLinkPreviewRequestGuard();
+        const requestId = guard.begin();
+        let resolveRequest!: (preview: LinkPreview) => void;
+        const request = new Promise<LinkPreview>((resolve) => {
+            resolveRequest = resolve;
+        });
+        const result = resolveLinkPreviewPayload(request, guard, requestId);
+
+        guard.invalidate();
+        resolveRequest(makePreview({ title: "Réponse obsolète" }));
+
+        await expect(result).resolves.toBeNull();
+    });
+
+    it("ignore l'ancienne réponse lorsqu'une nouvelle requête a commencé", async () => {
+        const guard = createLinkPreviewRequestGuard();
+        const oldRequestId = guard.begin();
+        const newRequestId = guard.begin();
+
+        await expect(
+            resolveLinkPreviewPayload(
+                Promise.resolve(makePreview({ title: "Ancienne URL" })),
+                guard,
+                oldRequestId
+            )
+        ).resolves.toBeNull();
+        expect(guard.isCurrent(newRequestId)).toBe(true);
+    });
+});
+
+describe("isLinkPreviewSubmissionBlocked", () => {
+    it.each([
+        [{ isPreviewPending: true }, true],
+        [{ isPreviewPending: false, isSubmitting: true }, true],
+        [{ isPreviewPending: false, isDirty: false }, true],
+        [{ isPreviewPending: true, isSubmitting: true, isDirty: false }, true],
+        [{ isPreviewPending: false }, false],
+        [{ isPreviewPending: false, isSubmitting: false, isDirty: true }, false],
+    ])("calcule le blocage du CTA pour %j", (state, expected) => {
+        expect(isLinkPreviewSubmissionBlocked(state)).toBe(expected);
+    });
 });
 
 describe("isValidLinkPreviewUrl", () => {
@@ -200,5 +299,31 @@ describe("isValidLinkPreviewUrl", () => {
         "HTTPS://SUB.EXAMPLE.COM/path",
     ])("accepte l'URL HTTPS valide %s", (url) => {
         expect(isValidLinkPreviewUrl(url)).toBe(true);
+    });
+});
+
+describe("isValidLinkPreviewInput", () => {
+    it("valide la destination HTTPS canonique d'un wrapper Awin", () => {
+        const tracked = buildAwinUrl({
+            url: "https://example.com/destination",
+            advertiserId: "7437",
+            publisherId: "2667070",
+        });
+
+        expect(isValidLinkPreviewInput(tracked)).toBe(true);
+    });
+
+    it("refuse un wrapper Awin HTTPS dont la destination canonique est HTTP", () => {
+        const tracked = buildAwinUrl({
+            url: "http://example.com/insecure",
+            advertiserId: "7437",
+            publisherId: "2667070",
+        });
+
+        expect(isValidLinkPreviewInput(tracked)).toBe(false);
+    });
+
+    it("refuse une URL directe HTTP même si le wrapper serait accepté", () => {
+        expect(isValidLinkPreviewInput("http://example.com/insecure")).toBe(false);
     });
 });

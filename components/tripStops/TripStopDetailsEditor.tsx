@@ -1,5 +1,6 @@
 import styles from "@/constants/Styles";
 import { useTrip } from "@/context/TripContext";
+import { isLinkPreviewSubmissionBlocked } from "@/lib/linkPreview";
 import { Trip, TripStop } from "@/types/models";
 import BottomSheet, { BottomSheetView } from "@gorhom/bottom-sheet";
 import { useRouter } from "expo-router";
@@ -46,6 +47,7 @@ export const TripStopDetailsEditor = ({
     const isEdit = !!tripStop;
     const bottomSheetRef = useRef<BottomSheet>(null);
     const [tabValue, setTabValue] = useState("location");
+    const [isAccommodationPreviewPending, setIsAccommodationPreviewPending] = useState(false);
     const { me } = useTrip();
     const router = useRouter();
 
@@ -59,8 +61,16 @@ export const TripStopDetailsEditor = ({
 
 
     const { control, handleSubmit, formState: { isDirty } } = useForm<TripStop>({ defaultValues: tripStop || { name: "" } });
+    const isSubmitBlocked = isLinkPreviewSubmissionBlocked({
+        isPreviewPending: isAccommodationPreviewPending,
+        isSubmitting: isSubmitting ?? false,
+        isDirty,
+    });
     // Soumission puis fermeture animée : le onClose du sheet (post-animation) remonte au parent.
     const submitAndClose = async (data: TripStop) => {
+        if (isSubmitBlocked)
+            return;
+
         await onSubmit(data);
         bottomSheetRef.current?.close();
     };
@@ -204,6 +214,7 @@ export const TripStopDetailsEditor = ({
                             }
                             <BottomAccommodationForm
                                 control={control}
+                                onPendingChange={setIsAccommodationPreviewPending}
                             />
                         </View>
                     }
@@ -213,8 +224,8 @@ export const TripStopDetailsEditor = ({
                     <Button variant="contained"
                         title={isEdit ? "Modifier" : "Ajouter l'étape"}
                         onPress={() => handleSubmit(submitAndClose)()}
-                        isLoading={isSubmitting}
-                        disabled={!isDirty}
+                        isLoading={isSubmitting || isAccommodationPreviewPending}
+                        disabled={isSubmitBlocked}
                     />
                 </View>
             </BottomSheetView>

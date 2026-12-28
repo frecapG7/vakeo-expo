@@ -60,6 +60,41 @@ export const toLinkPayload = (preview: LinkPreview): LinkPreviewLinkPayload => {
     };
 };
 
+export interface LinkPreviewRequestGuard {
+    begin: () => number;
+    invalidate: () => void;
+    isCurrent: (requestId: number) => boolean;
+}
+
+/**
+ * Garde locale à un formulaire : invalide aussi une réponse en vol lorsqu'aucune
+ * nouvelle requête ne remplacera pas celle du hook (clear, URL invalide, unmount).
+ */
+export const createLinkPreviewRequestGuard = (): LinkPreviewRequestGuard => {
+    let latestRequestId = 0;
+
+    return {
+        begin: () => ++latestRequestId,
+        invalidate: () => {
+            latestRequestId += 1;
+        },
+        isCurrent: (requestId) => requestId === latestRequestId,
+    };
+};
+
+/** Résout et mappe uniquement la réponse encore courante ; null ne change rien. */
+export const resolveLinkPreviewPayload = async (
+    request: Promise<LinkPreview | null>,
+    guard: LinkPreviewRequestGuard,
+    requestId: number
+): Promise<LinkPreviewLinkPayload | null> => {
+    const preview = await request;
+    if (preview === null || !guard.isCurrent(requestId))
+        return null;
+
+    return toLinkPayload(preview);
+};
+
 /** Reconstruction whitelistée pour HousingPollOption (qui n'a pas de description). */
 export const toHousingPollOptionPayload = (preview: LinkPreview): LinkPreviewHousingPollOptionPayload => {
     const viewModel = toLinkPreviewViewModel(preview);
@@ -90,3 +125,21 @@ export const isValidLinkPreviewUrl = (url: string): boolean => {
         return false;
     }
 };
+
+/** Valide la destination canonique, y compris lorsqu'un wrapper Awin est saisi. */
+export const isValidLinkPreviewInput = (url: string): boolean =>
+    isValidLinkPreviewUrl(canonicalizeAffiliateUrl(url));
+
+interface LinkPreviewSubmissionState {
+    isPreviewPending: boolean;
+    isSubmitting?: boolean;
+    isDirty?: boolean;
+}
+
+/** Règle commune aux CTA qui ne doivent pas soumettre pendant une preview. */
+export const isLinkPreviewSubmissionBlocked = ({
+    isPreviewPending,
+    isSubmitting = false,
+    isDirty = true,
+}: LinkPreviewSubmissionState): boolean =>
+    isPreviewPending || isSubmitting || !isDirty;

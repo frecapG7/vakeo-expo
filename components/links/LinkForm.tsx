@@ -1,9 +1,13 @@
 import { usePostLinkPreview } from '@/hooks/api/useLinkPreview';
+import {
+    createLinkPreviewRequestGuard,
+    isValidLinkPreviewInput,
+    resolveLinkPreviewPayload,
+} from '@/lib/linkPreview';
 import { Link } from '@/types/models';
-import { isValidUrl } from '@/lib/utils';
 import { Image } from 'expo-image';
-import React, { useEffect } from 'react';
-import { Control, useController, useWatch } from 'react-hook-form';
+import React, { useEffect, useRef, useState } from 'react';
+import { Control, useController } from 'react-hook-form';
 import { Text, View } from 'react-native';
 import Animated, { BounceInRight } from 'react-native-reanimated';
 import { FormLink } from '../form/FormLink';
@@ -15,19 +19,30 @@ export type LinkFormValues = Omit<Link, "_id">;
 
 interface LinkFormProps {
     control: Control<LinkFormValues>
+    onPendingChange?: (isPending: boolean) => void;
 }
 
 export default function LinkForm({
-    control
+    control,
+    onPendingChange,
 }: LinkFormProps) {
 
     const { mutateAsync: postLinkPreview } = usePostLinkPreview();
-    const url = useWatch({ control, name: "url" });
-
+    const [requestGuard] = useState(createLinkPreviewRequestGuard);
+    const skipPreviewUrlRef = useRef<string | null>(null);
+    const { field: { value: url, onChange: setUrl } } = useController({
+        control,
+        name: "url"
+    });
 
     const { field: { onChange: setTitle } } = useController({
         control,
         name: "title"
+    });
+
+    const { field: { onChange: setDescription } } = useController({
+        control,
+        name: "description"
     });
 
     const { field: { value: icon, onChange: setIcon } } = useController({
@@ -40,38 +55,76 @@ export default function LinkForm({
         name: "image"
     });
 
-    // Auto-fetch preview when URL changes
+    // Auto-fetch preview when URL changes. La garde locale invalide aussi les
+    // réponses parties avant un clear, une URL invalide ou le démontage.
     useEffect(() => {
-        if (url && isValidUrl(url)) {
-            const fetchPreview = async () => {
-                try {
-                    const response = await postLinkPreview(url);
-                    if (response.success && response.data) {
-                        // Auto-fill extracted data
-                        setTitle(response.data.title || "");
-                        setIcon(response.data.icon || "");
-                        setImage(response.data.image || "");
-                    }
-                } catch (error) {
-                    console.error("Failed to fetch link preview:", error);
-                }
-            };
-            const debounceTimer = setTimeout(fetchPreview, 500);
-            return () => clearTimeout(debounceTimer);
+        const requestId = requestGuard.begin();
+        onPendingChange?.(false);
+
+        // L'URL canonique écrite après une réponse ne doit pas relancer la preview.
+        if (skipPreviewUrlRef.current === url) {
+            skipPreviewUrlRef.current = null;
+            return () => requestGuard.invalidate();
         }
-    }, [url, setIcon, setTitle, setImage, postLinkPreview]);
 
-
-
-    useEffect(() => {
         if (!url) {
             setIcon("");
             setTitle("");
-            setImage("")
+            setDescription("");
+            setImage("");
+            return () => requestGuard.invalidate();
         }
-    }, [url, setIcon, setTitle, setImage]);
 
+        if (!isValidLinkPreviewInput(url))
+            return () => requestGuard.invalidate();
 
+        // Inclut le debounce dans le pending remonté au CTA parent.
+        onPendingChange?.(true);
+        const debounceTimer = setTimeout(() => {
+            const fetchPreview = async () => {
+                try {
+                    const payload = await resolveLinkPreviewPayload(
+                        postLinkPreview(url),
+                        requestGuard,
+                        requestId
+                    );
+                    if (!payload)
+                        return;
+
+                    if (payload.url !== url)
+                        skipPreviewUrlRef.current = payload.url;
+                    setUrl(payload.url);
+                    setTitle(payload.title);
+                    setDescription(payload.description);
+                    setImage(payload.image);
+                    setIcon(payload.icon);
+                } catch {
+                    // L'intercepteur Axios affiche les erreurs HTTP/réseau. La
+                    // saisie et les métadonnées déjà présentes sont conservées.
+                } finally {
+                    if (requestGuard.isCurrent(requestId))
+                        onPendingChange?.(false);
+                }
+            };
+            void fetchPreview();
+        }, 500);
+
+        return () => {
+            clearTimeout(debounceTimer);
+            requestGuard.invalidate();
+            onPendingChange?.(false);
+        };
+    }, [
+        url,
+        requestGuard,
+        postLinkPreview,
+        setUrl,
+        setTitle,
+        setDescription,
+        setImage,
+        setIcon,
+        onPendingChange,
+    ]);
 
     return (
         <View className="w-full">
@@ -93,6 +146,8 @@ export default function LinkForm({
                                 name="url"
                                 placeholder="https://splitwise.com/..."
                                 required
+                                pattern={/^https?:\/\/\S+$/i}
+                                validate={isValidLinkPreviewInput}
                             />
                         </View>
                     </View>
