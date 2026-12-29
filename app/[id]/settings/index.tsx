@@ -110,7 +110,10 @@ export default function TripSettings() {
 
     if (!user)
         return (
-            <View className="flex-1 bg-mist dark:bg-ink px-4 py-4 gap-4">
+            <Animated.ScrollView
+                className="flex-1 bg-mist dark:bg-ink"
+                contentInsetAdjustmentBehavior="automatic"
+                contentContainerClassName="px-4 py-4 gap-4">
                 <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 p-4 gap-4 items-start">
                     <Skeleton variant="circular" height={40} />
                     <View className="flex-row gap-5 items-center">
@@ -125,11 +128,13 @@ export default function TripSettings() {
                 <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 p-4">
                     <Skeleton height={40} />
                 </View>
-            </View>)
+            </Animated.ScrollView>)
 
     return (
         <View className="flex-1 bg-mist dark:bg-ink">
-            <Animated.ScrollView contentContainerClassName="px-4 py-4 gap-4">
+            <Animated.ScrollView
+                contentInsetAdjustmentBehavior="automatic"
+                contentContainerClassName="px-4 py-4 gap-4">
 
                 {/* Carte profil */}
                 <View className="rounded-2xl bg-white dark:bg-night border border-mist dark:border-white/10 p-4 gap-4">
