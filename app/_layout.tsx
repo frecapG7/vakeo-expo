@@ -3,11 +3,12 @@ import MaterialIcons from "@react-native-vector-icons/material-icons/static";
 import useColors from "@/hooks/styles/useColors";
 import '@/lib/calendar-config';
 import '@/lib/reanimated-logger';
-import { DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from "expo-router";
 import * as Sentry from '@sentry/react-native';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
+import { useColorScheme } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { MenuProvider } from "react-native-popup-menu";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -41,6 +42,8 @@ const queryClient = new QueryClient({});
 export default Sentry.wrap(function RootLayout() {
 
   const colors = useColors();
+  const colorScheme = useColorScheme();
+  const baseTheme = colorScheme === "dark" ? DarkTheme : DefaultTheme;
 
   const [fontsLoaded, fontError] = useFonts({
     "Outfit-ExtraBold": require("../assets/fonts/Outfit-ExtraBold.ttf"),
@@ -65,9 +68,8 @@ export default Sentry.wrap(function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <QueryClientProvider client={queryClient}>
-        {/* <ThemeProvider value={colorScheme === "light" ? LightTheme : DarkTheme}> */}
         <ThemeProvider value={{
-          ...DefaultTheme,
+          ...baseTheme,
           colors
         }}>
           <SafeAreaProvider>

@@ -33,7 +33,7 @@ const lightStyles = StyleSheet.create({
 const darkStyles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#1a1a1a",
+    backgroundColor: "#101736",
     padding: 5,
   },
   header: {
@@ -43,7 +43,7 @@ const darkStyles = StyleSheet.create({
     fontWeight: "bold",
   },
   calendar: {
-    backgroundColor: "#1a1a1a",
+    backgroundColor: "#101736",
     calendarBackground: "#333333",
     todayTextColor: "#FFFFFF",
     selectedDayBackgroundColor: "#4A90E2",
@@ -64,9 +64,9 @@ const lightColor = {
   notification: 'rgb(255, 59, 48)',
 };
 const darkColor = {
-  background: "#1a1a1a",
-  primary: "#1a1a1a",
-  card: "#1a1a1a",
+  background: "#101736",
+  primary: "#101736",
+  card: "#16265C",
   text: "#ffffff",
   border: "#ffffff",
   notification: "#ffffff"

@@ -18,9 +18,9 @@ const lightColor = {
   gray: "#9ca3af",
 };
 const darkColor = {
-  background: "#222121",
+  background: "#101736",
   primary: "#rgba(255, 255, 255, 1)",
-  card: "#1a1a1a",
+  card: "#16265C",
   text: "#ffffff",
   border: "#ffffff",
   notification: "#ffffff",
