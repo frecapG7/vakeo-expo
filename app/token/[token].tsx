@@ -49,7 +49,7 @@ export default function TokenRedirectionPage() {
     const joinTrip = useJoinTrip(encodedId);
     const addStorageTrip = useAddStorageTrip();
 
-    const { control } = useForm({ defaultValues: { name: "" } });
+    const { control, trigger } = useForm({ defaultValues: { name: "" } });
     const nameValue = useWatch({ control, name: "name" });
 
     // Choix utilisateur ; retombe sur le siège actuel tant que rien n'est choisi (pas d'effect).
@@ -97,6 +97,8 @@ export default function TokenRedirectionPage() {
 
     const onConfirm = async () => {
         if (!resolved || !selected)
+            return;
+        if (selected === "new" && !(await trigger("name")))
             return;
         // Même siège : aucune écriture API, retour au voyage.
         if (meSeat && selected !== "new" && selected._id === meSeat._id) {
@@ -360,20 +362,23 @@ export default function TokenRedirectionPage() {
                                     control={control}
                                     name="name"
                                     placeholder="Ton prénom"
-                                    rules={{ required: true }}
+                                    rules={{
+                                        required: "Le nom est requis.",
+                                        validate: (value: string) => !!value.trim() || "Le nom est requis."
+                                    }}
                                 />
                             </View>
                         )}
                     </Animated.ScrollView>
     
-                    {/* Barre de confirmation fixe — désactivée sans choix ni nom */}
+                    {/* Barre de confirmation fixe — désactivée sans siège sélectionné */}
                     <View className="p-4 border-t border-mist dark:border-white/10 bg-white dark:bg-night">
                         <Button
                             variant="contained"
                             title={confirmTitle}
                             isLoading={joinTrip.isPending}
                             onPress={onConfirm}
-                            disabled={!selected || (selected === "new" && !String(nameValue ?? "").trim())}
+                            disabled={!selected}
                         />
                         <View className="mt-3">
                             <ConsentNotice />

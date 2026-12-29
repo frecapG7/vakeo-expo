@@ -80,8 +80,11 @@ export const TripUsersForm = ({ control, selected = -1  }: { control: Control<Tr
                                 control={control}
                                 name={`users.${index}.name`}
                                 rules={{
-                                    required: true,
-                                    maxLength: 25
+                                    required: "Le nom du participant est requis.",
+                                    maxLength: {
+                                        value: 25,
+                                        message: "Le nom du participant ne doit pas dépasser 25 caractères."
+                                    }
                                 }}
                                 disabled={!!item._id}
                                  endAdornment={

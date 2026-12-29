@@ -45,6 +45,10 @@ export const FormTextArea = ({ control, name, label, placeholder, rules }: {
     }, [error, shakeAnimation]);
 
     const { inputPlaceHolder } = useColors();
+    const maxLength = typeof rules?.maxLength === "number"
+        ? rules.maxLength
+        : rules?.maxLength?.value;
+    const valueLength = value?.length ?? 0;
 
     return (
         <View>
@@ -65,10 +69,19 @@ export const FormTextArea = ({ control, name, label, placeholder, rules }: {
                     }}
                 />
             </Animated.View>
-            {rules?.maxLength &&
+            {!!error?.message &&
+                <Text
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    className="text-danger text-sm mt-1 ml-3"
+                >
+                    {error.message}
+                </Text>
+            }
+            {maxLength !== undefined &&
                 <View className="flex-row justify-end">
-                    <Text className={`${value?.length < rules?.maxLength ? "text-night/40 dark:text-white/40" : "text-danger"}`}>
-                        {rules?.maxLength - value?.length}
+                    <Text className={`${valueLength < maxLength ? "text-night/40 dark:text-white/40" : "text-danger"}`}>
+                        {maxLength - valueLength}
                     </Text>
                 </View>
             }

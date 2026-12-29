@@ -64,8 +64,11 @@ export const TripInfoForm = ({ control }: { control: Control<Trip> }) => {
                 <FormText control={control}
                     name="name"
                     rules={{
-                        required: true,
-                        maxLength: 50
+                        required: "Le nom de l'escapade est requis.",
+                        maxLength: {
+                            value: 50,
+                            message: "Le nom de l'escapade ne doit pas dépasser 50 caractères."
+                        }
                     }}
                     placeholder="Nom de l&apos;escapade"
                 />
@@ -79,7 +82,10 @@ export const TripInfoForm = ({ control }: { control: Control<Trip> }) => {
                     name="description"
                     placeholder="Description de l&apos;escapade afin d'attirer le margoulin"
                     rules={{
-                        maxLength: 500
+                        maxLength: {
+                            value: 500,
+                            message: "La description ne doit pas dépasser 500 caractères."
+                        }
                     }}
                 />
             </View>
