@@ -90,7 +90,9 @@ export const Button = ({ title,
         (Boolean(icon) && childCount === 0) ||
         (!icon && childCount === 1 && isValidElement(children) && children.type === IconSymbol)
     );
-    const sizePaddingClass = hasTitleContent ? sizeToPaddingMap[size] : "";
+    // Padding de taille réservé aux boutons titrés : l'appliquer aussi via isLoading
+    // seul le ferait entrer en concurrence avec le padding de l'appelant sur le Pressable.
+    const sizePaddingClass = title ? sizeToPaddingMap[size] : "";
     const iconOnlyClass = isIconOnly ? "min-w-11 min-h-11" : "";
 
     const disableClass = (disabled || isLoading) ? "opacity-40" : ""
