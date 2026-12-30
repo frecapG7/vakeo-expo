@@ -35,7 +35,9 @@ export default function UsernameSetting() {
 
     return (
         <View className="flex-1 bg-mist dark:bg-ink">
-            <Animated.ScrollView contentContainerClassName="px-4 py-5 gap-8">
+            <Animated.ScrollView
+                contentInsetAdjustmentBehavior="automatic"
+                contentContainerClassName="px-4 py-5 gap-8">
                 <Animated.View entering={FadeIn}>
                     <FormText
                         control={control}

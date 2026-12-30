@@ -44,7 +44,13 @@ export const TripsEmptyState = ({ isLoading, isError, onRetry, onCreate, onJoin 
                     Vérifie ta connexion, puis réessaie.
                 </Text>
                 <Button
-                    className="border-2 border-night dark:border-white/25 px-4 py-2 rounded-xl mt-2"
+                    className="border-2 border-night dark:border-white/25 rounded-xl mt-2"
+                    style={{
+                        paddingInlineStart: 40,
+                        paddingInlineEnd: 40,
+                        paddingBlockStart: 20,
+                        paddingBlockEnd: 20,
+                    }}
                     title="Réessayer"
                     onPress={onRetry} />
             </View>

@@ -1,4 +1,5 @@
 import useColors from "@/hooks/styles/useColors";
+import { Children, isValidElement } from "react";
 import { Pressable, Text } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { IconSymbol, IconSymbolName } from "./IconSymbol";
@@ -16,9 +17,14 @@ const variantToClassMap = {
     'danger': 'border-2 border-danger rounded-xl bg-danger/10 dark:bg-danger/20 flex-row justify-center items-center active:bg-danger/20 dark:active:bg-danger/25'
 }
 
-const sizeToMap = {
-    'medium': "px-6 py-3 text-base",  // More horizontal padding
-    'small': 'px-4 py-2 text-sm'
+const sizeToPaddingMap = {
+    'medium': "px-6 py-3",
+    'small': 'px-4 py-2'
+}
+
+const sizeToTitleClassMap = {
+    'medium': 'text-base',
+    'small': 'text-sm'
 }
 
 const variantToTitleClassMap = {
@@ -31,7 +37,7 @@ const variantToTitleClassMap = {
 const ButtonTitle = ({ title, variant, size, isLoading }: { title?: string, variant: ButtonVariant, size: ButtonSize, isLoading: boolean }) => {
 
     const colors = useColors();
-    const sizeClass = sizeToMap[size];
+    const sizeClass = sizeToTitleClassMap[size];
     const variantTitleClass = variantToTitleClassMap[variant];
 
     if (isLoading)
@@ -78,6 +84,21 @@ export const Button = ({ title,
 }) => {
 
     const variantClass = variantToClassMap[variant];
+    const hasTitleContent = Boolean(title || isLoading);
+    const childCount = Children.count(children);
+    // Icône seule : prop `icon` sans enfant, ou enfant unique IconSymbol (un enfant
+    // conditionnel type `isPending ? <Spinner/> : <IconSymbol/>` est résolu au render,
+    // donc détecté). Les autres cas — autre composant d'icône (MaterialIcons...),
+    // icône enveloppée dans un View/Fragment — ne sont pas détectés : ces call sites
+    // doivent porter min-w-11 min-h-11 manuellement pour garantir la cible de 44px.
+    const isIconOnly = !hasTitleContent && (
+        (Boolean(icon) && childCount === 0) ||
+        (!icon && childCount === 1 && isValidElement(children) && children.type === IconSymbol)
+    );
+    // Padding de taille réservé aux boutons titrés : l'appliquer aussi via isLoading
+    // seul le ferait entrer en concurrence avec le padding de l'appelant sur le Pressable.
+    const sizePaddingClass = title ? sizeToPaddingMap[size] : "";
+    const iconOnlyClass = isIconOnly ? "min-w-11 min-h-11" : "";
 
     const disableClass = (disabled || isLoading) ? "opacity-40" : ""
 
@@ -85,7 +106,7 @@ export const Button = ({ title,
         <Pressable
             onPress={onPress}
             onLongPress={onLongPress}
-            className={`${variantClass} active:opacity-75 ${className} ${disableClass}`}
+            className={`${variantClass} ${sizePaddingClass} ${iconOnlyClass} active:opacity-75 ${className} ${disableClass}`}
             disabled={disabled || isLoading}
             style={style}
             {...props}
@@ -97,7 +118,7 @@ export const Button = ({ title,
                         size={size === "medium" ? 22 : 18} />
                 </Animated.View>
             )}
-            {(title || isLoading) && (
+            {hasTitleContent && (
                 <ButtonTitle
                     title={title}
                     size={size}

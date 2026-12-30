@@ -50,7 +50,7 @@ export default function NewEventLayout() {
                 <Stack.Screen name="index"
                     options={{
                         headerLeft: () => (
-                            <Button onPress={() => router.back()}>
+                            <Button className="min-w-11 min-h-11" onPress={() => router.back()}>
                                 <IconSymbol name="arrow.left" color="gray" />
                                 <Chip text="1 sur 3" size="xsmall" onPress={() => router.back()} />
                             </Button>
@@ -60,7 +60,7 @@ export default function NewEventLayout() {
                 <Stack.Screen name="setup-event-info"
                     options={{
                         headerLeft: () => (
-                            <Button onPress={() => router.back()}>
+                            <Button className="min-w-11 min-h-11" onPress={() => router.back()}>
                                 <IconSymbol name="arrow.left" color="gray" />
                                 <Chip text="2 sur 3" size="xsmall" onPress={() => router.back()} />
                             </Button>
@@ -70,7 +70,7 @@ export default function NewEventLayout() {
                 <Stack.Screen name="setup-event-users"
                     options={{
                         headerLeft: () => (
-                            <Button onPress={() => router.back()}>
+                            <Button className="min-w-11 min-h-11" onPress={() => router.back()}>
                                 <IconSymbol name="arrow.left" color="gray" />
                                 <Chip text="3 sur 3" size="xsmall" onPress={() => router.back()} />
                             </Button>

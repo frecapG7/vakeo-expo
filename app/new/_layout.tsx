@@ -60,7 +60,7 @@ export default function NewTripLayout() {
                 <Stack.Screen name="setup-general"
                     options={{
                         headerLeft: () => (
-                            <Button onPress={exitFromFirstStep}>
+                            <Button className="min-w-11 min-h-11" onPress={exitFromFirstStep}>
                                 <IconSymbol name="arrow.left" color="gray" />
                                 <Chip text="1 sur 2" size="small" onPress={exitFromFirstStep} />
                             </Button>
@@ -70,7 +70,7 @@ export default function NewTripLayout() {
                 <Stack.Screen name="setup-users"
                     options={{
                         headerLeft: () => (
-                            <Button onPress={() => router.dismissTo({
+                            <Button className="min-w-11 min-h-11" onPress={() => router.dismissTo({
                                 pathname: "/new/setup-general"
                             })}>
                                 <IconSymbol name="arrow.left" color="gray" />

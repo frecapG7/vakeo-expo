@@ -82,7 +82,9 @@ export default function AvatarSetting() {
 
     return (
         <View className="flex-1 bg-mist dark:bg-ink">
-            <Animated.ScrollView contentContainerClassName="px-4 pb-6">
+            <Animated.ScrollView
+                contentInsetAdjustmentBehavior="automatic"
+                contentContainerClassName="px-4 pb-6">
 
                 {/* Héros : la sélection en cours, façon character select */}
                 <View className="items-center gap-2 pt-4 pb-8">

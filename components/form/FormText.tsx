@@ -1,7 +1,7 @@
 import useColors from "@/hooks/styles/useColors";
 import { useEffect, useRef, type ComponentRef } from "react";
 import { useController } from "react-hook-form";
-import { TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
 export const FormText = ({ control, name, placeholder, rules, endAdornment, autoFocus, disabled }: {
@@ -53,29 +53,40 @@ export const FormText = ({ control, name, placeholder, rules, endAdornment, auto
 
 
     return (
-        <Animated.View style={animatedStyle}
-            className={`flex-row items-center ${disabled ? 'bg-white/60 dark:bg-night/60 opacity-60' : 'bg-white dark:bg-night'} border border-mist dark:border-white/10 focus:border-amber-deep rounded-2xl h-12`}>
-            <TextInput
-                onChangeText={onChange}
-                value={value}
-                className="flex-1 text-night dark:text-white h-full items-start normal-case p-3"
-                placeholderTextColor={inputPlaceHolder}
-                ref={textInputRef}
-                placeholder={placeholder}
-                style={{
-                    textAlignVertical: "top",
-                }}
-                autoFocus={autoFocus}
-                editable={!disabled}
+        <View>
+            <Animated.View style={animatedStyle}
+                className={`flex-row items-center ${disabled ? 'bg-white/60 dark:bg-night/60 opacity-60' : 'bg-white dark:bg-night'} border border-mist dark:border-white/10 focus:border-amber-deep rounded-2xl h-12`}>
+                <TextInput
+                    onChangeText={onChange}
+                    value={value}
+                    className="flex-1 text-night dark:text-white h-full items-start normal-case p-3"
+                    placeholderTextColor={inputPlaceHolder}
+                    ref={textInputRef}
+                    placeholder={placeholder}
+                    style={{
+                        textAlignVertical: "top",
+                    }}
+                    autoFocus={autoFocus}
+                    editable={!disabled}
 
-            />
-            {endAdornment &&
-                <View
-                    className="flex"
+                />
+                {endAdornment &&
+                    <View
+                        className="flex"
+                    >
+                        {endAdornment}
+                    </View>
+                }
+            </Animated.View>
+            {!!error?.message &&
+                <Text
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    className="text-danger text-sm mt-1 ml-3"
                 >
-                    {endAdornment}
-                </View>
+                    {error.message}
+                </Text>
             }
-        </Animated.View>
+        </View>
     )
 }
