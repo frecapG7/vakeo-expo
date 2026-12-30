@@ -73,12 +73,18 @@ export default function LinkForm({
     const handlePaste = useCallback((pastedUrl: string): Promise<boolean> => {
         pendingPasteRef.current?.resolve(false);
 
+        // URL identique à la valeur suivie par l'effet : onChange ne la modifie
+        // pas, l'effet ne se relance pas et personne ne résoudrait cette promesse.
+        // Le lien est déjà dans le champ : on confirme le collage directement.
+        if (pastedUrl === url)
+            return Promise.resolve(true);
+
         // FormLink vient de changer l'URL : l'effet existant porte la preview.
         // Son settlement résout ce callback afin de conditionner le toast de collage.
         return new Promise((resolve) => {
             pendingPasteRef.current = { url: pastedUrl, resolve };
         });
-    }, []);
+    }, [url]);
 
     // Auto-fetch preview when URL changes. La garde locale invalide aussi les
     // réponses parties avant un clear, une URL invalide ou le démontage.
