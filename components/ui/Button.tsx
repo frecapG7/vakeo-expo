@@ -86,6 +86,11 @@ export const Button = ({ title,
     const variantClass = variantToClassMap[variant];
     const hasTitleContent = Boolean(title || isLoading);
     const childCount = Children.count(children);
+    // Icône seule : prop `icon` sans enfant, ou enfant unique IconSymbol (un enfant
+    // conditionnel type `isPending ? <Spinner/> : <IconSymbol/>` est résolu au render,
+    // donc détecté). Les autres cas — autre composant d'icône (MaterialIcons...),
+    // icône enveloppée dans un View/Fragment — ne sont pas détectés : ces call sites
+    // doivent porter min-w-11 min-h-11 manuellement pour garantir la cible de 44px.
     const isIconOnly = !hasTitleContent && (
         (Boolean(icon) && childCount === 0) ||
         (!icon && childCount === 1 && isValidElement(children) && children.type === IconSymbol)
