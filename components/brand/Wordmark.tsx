@@ -17,6 +17,7 @@ export const Wordmark = ({ size = 24, onMedia = false }: { size?: number, onMedi
             style={{
                 fontFamily: "Outfit-ExtraBold",
                 fontSize: size,
+                lineHeight: size * 1.3,
                 letterSpacing: 0.5,
                 color: light ? "#FFFFFF" : "#16265C",
                 ...(onMedia && { textShadowColor: "rgba(0,0,0,0.55)", textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 }),
