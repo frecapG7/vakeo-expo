@@ -74,6 +74,17 @@ export const useUpdateTrip = (tripId: any) => {
   })
 }
 
+const createTripUser = async (tripId: string, data: Pick<TripUser, "name">): Promise<TripUser> => {
+  const response = await axios.post(v3Path(`/trips/${tripId}/users`), data);
+  return response.data;
+}
+
+export const useCreateTripUser = (tripId: string) => {
+  return useMutation<TripUser, Error, Pick<TripUser, "name">>({
+    mutationFn: (data) => createTripUser(tripId, data),
+  });
+}
+
 const getTripUser = async (tripId: string, userId?: string): Promise<TripUser> => {
   // v3 : l'URL garde le raw ObjectId du TripUser (Q2) ; le header x-user-token vient de l'interceptor.
   const response = await axios.get(v3Path(`/trips/${tripId}/users/${userId}`));
